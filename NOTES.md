@@ -404,3 +404,22 @@ about 0.02. Figures are regenerated from the final result files at the end.
 - **Not re-verified in the final review:** no model fit was re-run; `make data`
   and `make dataset` were not re-run; feature-window leakage and the detector
   never reading events rest on the earlier package reviews and the tests.
+- **Fixes after the final review: PASS on re-review** (commits 6ee72f2 and
+  75b789b; 341 tests; `results/` unchanged since 1563cf3). The builder's
+  duplicate detection found one more coinciding pair than the final review:
+  at 5 matches repeat 7 equals repeat 0 (same held-out match and the same five
+  training matches). The re-reviewer confirmed from the full-precision caches
+  and from the split draw itself that the coinciding repeats are exactly: all
+  rows (0/7, 1/8, 2/9), 5 matches (0/7), 6 matches (0/7, 1/8, 2/9), and no
+  others. README table, footnotes, headline and the paired-difference figure
+  now count each distinct split once at those sizes (one shared implementation
+  in `readme_tables.py`); means and spreads stay over all 10 stored repeats and
+  the README says so. No "higher mean" grouping flips when means are taken over
+  distinct splits only. S2, the naming, grammar, threshold and licence wording
+  items are fixed as well. Mutation tests by the re-reviewer show the new tests
+  fail without the deduplication.
+- **Still open after the re-review (cosmetic):** the learning-curve table's
+  double rounding (above); in `figures/paired_difference.png` the context-cap
+  line crosses one "7/10" label and one panel title sits close to the right
+  edge; a double bracket in the subtitle of `detected_events_still.png`; the
+  test fixtures cover coinciding repeats only at the full-data size.
