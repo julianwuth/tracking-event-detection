@@ -93,3 +93,13 @@ tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
   without a fingerprint of the table, so it could serve stale numbers after a
   change to candidates or features. Sent back to a fresh builder (PLAN rule 4)
   together with two low-severity input-validation fixes.
+- **P2 evaluation harness, review 2: PASS** (commit fb92ba8, 59 tests). Cache is
+  now keyed by a fingerprint of keys, labels and features; integer match ids and
+  non-integer labels are handled; held-out matches are balanced. Open,
+  non-blocking reviewer notes: (a) leakage guards are `assert`s, so never run
+  experiments with `python -O`; (b) caches are keyed by `model_name` only, so P5
+  must put the model configuration into the name; (c) with seed 0, repeats 7-9
+  of the learning curve hold out the same three matches as repeats 0-2 (chance);
+  (d) the percentile bootstrap over 14 match halves under-covers slightly
+  (about 0.91 for a nominal 0.95 in the reviewer's check), so intervals are
+  approximate.
