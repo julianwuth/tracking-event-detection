@@ -217,8 +217,8 @@ label information (who, roughly when) only to fix the label's time; it is never
 a model input. Consequences to state in the README: candidate recall against
 synchronised times is high partly by construction, so the detector-independent
 numbers (raw and aligned clock) are reported next to it; "other" events
-(duels, clearances) carry no usable player id for this and stay on the aligned
-clock, so that class remains noisy. All models are scored on both variants
+are not synchronised (the kick rule is built for passes and shots, and duels
+carry no player id) and stay on the aligned clock, so that class remains noisy. All models are scored on both variants
 (LOMO); the learning curve is run on the primary variant only (compute).
 
 **Other P3 decisions.** Events of the same period logged within one frame of
@@ -343,3 +343,17 @@ about 0.02. Figures are regenerated from the final result files at the end.
   token in `~/.cache/tabpfn/auth_token` inside the session container (outside
   the repository, never committed). The plan already says to revoke the key
   afterwards.
+- **P7 README, content review 2: FAIL** on two false claims (everything from
+  review 1 confirmed fixed; mechanics, reproduce steps, licences, secret scan
+  all pass). (M1) The generated headline said "no clear difference" between
+  uncapped TabPFN and XGBoost although that pair had no paired record; the
+  reviewer computed it from the cached predictions with the repo's own function
+  and found uncapped TabPFN ahead on pass F1 with an interval excluding 0. Fix:
+  the pair is added to `results/lomo_metrics.json` (report stage only, no
+  refits) and the generator may say "no clear difference" only from a paired
+  record. (M2) The README, following an earlier note of mine, said "other"
+  events carry no usable player id. About 55% of them do; the true reason is
+  that the synchronisation applies to passes and shots only (corrected above).
+  Sent back to fresh builders (PLAN rule 4): one for the README and generator,
+  one for the report code (which also closes the two low-severity items L1 and
+  L2 left open by the P5 review).
