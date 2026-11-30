@@ -1,18 +1,24 @@
 # Event detection from football tracking data: rules, XGBoost and TabPFN
 
-How well can passes, shots and other on-ball events be detected from raw player and ball tracking alone, without the event feed? And how few labelled matches does a tabular foundation model, TabPFN (run here on CPU with a 3,000-row context), need compared with gradient boosting (XGBoost) on the same task?
+How well can passes, shots and other on-ball events be detected from player and ball tracking alone, without the event feed? And how few labelled matches does a tabular foundation model, TabPFN (here on CPU with a 3,000-row context), need compared with gradient boosting (XGBoost)?
 
-The answer below comes from 7 open Bundesliga and 2. Bundesliga matches (25 fps optical tracking with synchronised event data), evaluated leave-one-match-out. Every result number in this README is generated from the files in [`results/`](results/) by `make readme`; the prose around the generated blocks contains no result numbers.
+The answer below comes from 7 open Bundesliga and 2. Bundesliga matches (25 fps optical tracking, with event data that is nominally synchronised; see [the label-clock problem](#the-label-clock-problem-and-two-label-variants)), evaluated leave-one-match-out. Every result number here is generated from [`results/`](results/) by `make readme`; the prose around the generated blocks contains none.
+
+**How to read the numbers.**
+
+- *End to end*: labelled events found at the right time with the right class. *Candidate level*: the classifier scored on the ball-touch moments the physics rules propose.
+- *`synced`* (primary labels): passes and shots moved onto the named player's kick in the tracking; tolerance 0.5 s.
+- *`rawclock`* (the plan's fallback): per-half clock offset only; tolerance 1.0 s.
 
 <!-- BEGIN GENERATED: headline -->
 
-*Result files generated 2026-11-30T18:00:57+00:00. Still missing: 6 item(s) of the planned run; see the notes under each table.*
+*Result files generated 2026-11-30T18:00:57+00:00. Brackets: bootstrap 95% intervals over match halves. Still missing: 6 item(s) of the planned run; see the notes under each table.*
 
-- **Passes are detected well.** End to end, the highest-scoring model, TabPFN (full context), finds labelled passes within 0.5 s with F1 0.89 [0.88, 0.90] (leave-one-match-out, bootstrap 95% intervals in brackets); candidate-level pass F1 0.91 [0.90, 0.92]; the rule baseline reaches 0.78.
-- **Shots are uncertain:** only 171 labelled shots in 7 matches; end-to-end shot F1 (with wide intervals) is 0.67 [0.60, 0.74] for TabPFN (full context), 0.66 [0.60, 0.72] for TabPFN (3,000-row context) and 0.61 [0.55, 0.67] for XGBoost; the intervals overlap, so the shot ranking is not settled.
-- **"Other" on-ball events (duels, tackles, clearances) are weak:** the best end-to-end F1 is 0.24, from the rule baseline, and the rule baseline beats both learned models on this class (they reach 0.09 and 0.05). This class keeps the noisy event clock, so it pulls every macro F1 down.
-- **Full training size:** TabPFN (3,000-row context) and XGBoost are statistically indistinguishable on the 7 held-out matches both have: the paired 95% interval of TabPFN minus XGBoost contains 0 for every metric (end-to-end pass F1 +0.002 [-0.003, +0.006]; candidate-level macro F1 -0.003 [-0.025, +0.022]). Without the context cap: TabPFN (full context) minus TabPFN (3,000-row context), paired on the 7 held-out matches both have: end-to-end pass F1: full context ahead by 0.004 [+0.002, +0.006]; end-to-end macro F1: no clear difference, +0.007 [-0.010, +0.023]; candidate-level pass F1: full context ahead by 0.004 [+0.001, +0.007]; candidate-level macro F1: no clear difference, +0.006 [-0.010, +0.023].
-- **Data efficiency (learning curve, one held-out match per repeat, the same for every model; repeats won by TabPFN in brackets):** By training rows (3 of 10 planned repeats), TabPFN reaches 95% of its own best mean macro F1 at 3,000 rows and XGBoost at 3,000 rows. Mean macro F1 of TabPFN vs XGBoost: above at 100 rows (3/3) and 300 rows (3/3); below at 1,000 rows (1/3), 3,000 rows (1/3) and all rows (0/3). Mean pass F1 of TabPFN vs XGBoost: above at 100 rows (3/3), 300 rows (3/3), 1,000 rows (3/3) and 3,000 rows (3/3); level at all rows (1/3). By training matches (3 of 10 planned repeats), TabPFN reaches 95% of its own best mean macro F1 at 3 matches and XGBoost at 2 matches. Mean macro F1 of TabPFN vs XGBoost: above at 1 match (3/3); below at 2 matches (0/3), 3 matches (0/3), 4 matches (0/3), 5 matches (1/3) and 6 matches (0/3). Mean pass F1 of TabPFN vs XGBoost: above at 1 match (3/3), 2 matches (3/3), 3 matches (2/3), 4 matches (1/3) and 5 matches (1/3); level at 6 matches (1/3).
+- **Passes are detected well.** On labelled passes (`synced` labels: event-feed passes moved onto the named player's kick in the tracking; tolerance 0.5 s), all learned models reach end-to-end F1 0.88–0.89 (TabPFN (full context) 0.89 [0.88, 0.90], TabPFN (3,000-row context) 0.88 [0.87, 0.89], XGBoost 0.88 [0.87, 0.89]); the rules reach 0.78. TabPFN (full context) is highest by 0.004: paired lead over TabPFN (3,000-row context) +0.004 [+0.002, +0.006]; no clear difference from XGBoost (overlapping intervals).
+- **Shots are uncertain:** only 171 labelled shots in 7 matches; end-to-end shot F1 is 0.67 [0.60, 0.74] for TabPFN (full context), 0.66 [0.60, 0.72] for TabPFN (3,000-row context) and 0.61 [0.55, 0.67] for XGBoost; the wide intervals overlap, so the ranking is not settled.
+- **"Other" on-ball events (duels, tackles, clearances, recoveries, deflections and other ball contacts) are essentially undetected by the learned models:** end-to-end F1 0.05–0.09; the rule baseline reaches 0.24. This class keeps the noisy event clock and pulls every macro F1 down.
+- **All six training matches:** TabPFN (3,000-row context) and XGBoost show no clear difference: the paired 95% interval of TabPFN minus XGBoost contains 0 for every metric (end-to-end pass F1 +0.002 [-0.003, +0.006]; candidate-level macro F1 -0.003 [-0.025, +0.022]). Without the cap: the uncapped model is ahead on end-to-end pass F1 by 0.004 [+0.002, +0.006] and candidate-level pass F1 by 0.004 [+0.001, +0.007]; no clear difference on both macro F1s.
+- **Data efficiency (learning curves, candidate level, 3 of 10 planned repeats):** TabPFN (3,000-row context) vs XGBoost, mean macro F1: higher up to 300 rows (6 of 6 repeats won) and at 1 match (3 of 3), lower from 1,000 rows on (2 of 9) and from 2 matches on (1 of 15); in pass F1 it is above or level at every size. Beyond 3,000 training rows (from 2 matches on) TabPFN sees a 3,000-row subsample while XGBoost sees every row.
 
 <!-- END GENERATED: headline -->
 
@@ -20,13 +26,13 @@ The answer below comes from 7 open Bundesliga and 2. Bundesliga matches (25 fps 
 
 ### Leave-one-match-out scores
 
-Each match is predicted by models trained on the other six. "End to end" is what a user of a detector sees: of all labelled events, how many are found, at the right time, with the right class (and how many detections are false). "Candidate level" scores the classifier alone on the candidate ball-touch moments the physics rules propose.
+Each match is predicted by models trained on the other six.
 
 <!-- BEGIN GENERATED: lomo_table -->
 
-Leave-one-match-out over 7 matches, primary `synced` labels (tolerance 0.5 s). Each cell: F1 and, in brackets, the percentile bootstrap 95% interval (1,000 resamples of match halves).
+Leave-one-match-out over 7 matches, `synced` labels (tolerance 0.5 s). Each cell: F1 [percentile bootstrap 95% interval, 1,000 resamples of match halves].
 
-**End to end** (9,316 labelled events; an event is found when a candidate predicted as its class lies within 0.5 s, one-to-one; macro F1 over pass, shot and other):
+**End to end** (9,316 labelled events, matched one-to-one; macro F1 over pass, shot and other):
 
 | Model | Pass F1 (6,062 events) | Shot F1 (171 events) | Other F1 (3,083 events) | Macro F1 |
 | --- | ---: | ---: | ---: | ---: |
@@ -35,7 +41,7 @@ Leave-one-match-out over 7 matches, primary `synced` labels (tolerance 0.5 s). E
 | TabPFN (3,000-row context) | 0.88 [0.87, 0.89] | 0.66 [0.60, 0.72] | 0.05 [0.03, 0.07] | 0.53 [0.51, 0.55] |
 | TabPFN (full context) | 0.89 [0.88, 0.90] | 0.67 [0.60, 0.74] | 0.06 [0.05, 0.07] | 0.54 [0.51, 0.56] |
 
-**Candidate level** (16,261 candidate rows; each candidate classified; macro F1 over no event, pass, shot and other):
+**Candidate level** (16,261 candidate rows; macro F1 over no event, pass, shot and other):
 
 | Model | Pass F1 (5,713 rows) | Shot F1 (138 rows) | Other F1 (1,363 rows) | Macro F1 |
 | --- | ---: | ---: | ---: | ---: |
@@ -52,26 +58,27 @@ Leave-one-match-out over 7 matches, primary `synced` labels (tolerance 0.5 s). E
 
 ![Learning curves: candidate-level macro F1 and pass F1 against the number of training rows and training matches for Rules, XGBoost and TabPFN; the region above the TabPFN context cap is shaded](figures/learning_curve.png)
 
-Each repeat holds out one match and draws nested training subsets from the other six, identical for every model. In the shaded region TabPFN sees a class-stratified subsample of its training rows (the CPU context cap), while XGBoost and the rules see every row. The numbers behind the figure are in [the learning-curve table](#learning-curve-numbers).
+Each repeat holds out one match and draws nested training subsets from the other six, the same for every model. In the shaded region TabPFN sees a class-stratified subsample (the CPU context cap), while XGBoost and the rules see every row. Numbers: [learning-curve table](#learning-curve-numbers).
 
 ### Detected events on a held-out match
 
 ![Animated pitch: a passage of a held-out match with labelled events as rings and TabPFN's detected events as filled dots, plus a timeline](figures/detected_events.gif)
 
-Out-of-sample predictions of TabPFN (3,000-row context) on a match held out of its training. The passage was chosen by a fixed rule from the labels and the tracking only, never from the predictions: the shot window with the most labelled passes and the ball mostly in play (see `select_clip_window` in [`visualize.py`](src/tracking_events/visualize.py)). A still frame is in [`figures/detected_events_still.png`](figures/detected_events_still.png).
+Out-of-sample predictions of TabPFN (3,000-row context) on a held-out match. The passage was chosen by a fixed rule from the labels and tracking only, never from the predictions (`select_clip_window` in [`visualize.py`](src/tracking_events/visualize.py)); [still frame](figures/detected_events_still.png).
 
 ## What to take from it, and what not to
 
-- **Passes are the benchmark here, shots are indicative, "other" is not solved.** Shots are rare in 7 matches, so their intervals are wide. The "other" class (duels, tackles, clearances, recoveries) keeps the noisy event clock (see [the label-clock problem](#the-label-clock-problem-and-two-label-variants)), so the primary variant is effectively a pass and shot benchmark, and every macro F1 is pulled down by "other".
-- **Candidate recall against the synchronised labels is high partly by construction.** The synchronisation moves each pass and shot onto a kick found in the tracking, which is the kind of moment the candidate detector also looks for. The detector-independent recall numbers (raw and per-half-offset clock) are reported next to it in the [variants table](#the-label-clock-problem-and-two-label-variants), and they miss the plan's target.
-- **Labels use event information; the models never do.** To place a label in time, the synchronisation uses each event's own time and the player id it names, plus the tracking. None of that is a model input: the models read only the tracking features listed in [`features.py`](src/tracking_events/features.py).
-- **Some passes and shots could not be synchronised** (no matching kick of the named player was found); they keep the per-half-offset time. The shares are in the variants table.
-- **The two label variants are not directly comparable.** `synced` uses a tolerance of 0.5 s, `rawclock` 1.0 s, and the labels sit on different touches. Compare the ranking of the models across variants, not the values.
-- **Thresholds were chosen with all 7 matches in view.** The candidate detector and the synchronisation are rule-based and touch neither features nor models, but their thresholds were tuned on the same matches that are evaluated.
-- **Only 7 matches, 14 halves.** The bootstrap resamples match halves; with so few units the percentile intervals are approximate and slightly too narrow (the evaluation review measured coverage a little under nominal).
-- **TabPFN ran on CPU with a 3,000-row context cap.** Larger training sets are subsampled (stratified by class) before TabPFN sees them. The uncapped run, "TabPFN (full context)", covers the leave-one-match-out folds only; uncapped learning curves would need a GPU.
-- **XGBoost's inner cross-validation is not grouped by match.** It picks one of four fixed configurations by stratified CV on the training rows. This can only affect which configuration is chosen; the outer leave-one-match-out split keeps every test match out of training.
-- **TabPFN v3.5 weights are under a non-commercial licence** (see [licences](#data-citation-and-licences)). This repository is a research comparison, not a product.
+- **Passes are the benchmark, shots are indicative, "other" is not solved.** Shots are rare, so their intervals are wide. "Other" (duels, tackles, clearances, recoveries, deflections and other ball contacts) keeps the noisy event clock ([the label-clock problem](#the-label-clock-problem-and-two-label-variants)) and pulls every macro F1 down.
+- **Candidate recall against the `synced` labels is high partly by construction:** the synchronisation moves labels onto kicks, the kind of moment the detector looks for. The raw-clock recall (detector-independent) and the per-half-offset recall (one constant per half, fitted to pass-candidate coincidences, so only nearly independent) miss the plan's target ([variants table](#the-label-clock-problem-and-two-label-variants)).
+- **Labels use event information; the models never do.** The synchronisation reads each event's time and named player plus the tracking; the models read only the tracking features in [`features.py`](src/tracking_events/features.py).
+- **Some passes and shots could not be synchronised** and keep the per-half-offset time; those still matched to a candidate by time probably sit on a wrong touch (counts in the variants table).
+- **The two label variants are not directly comparable** (different tolerances, labels on different touches): compare the ranking of the models across variants, not the values.
+- **The learned models' advantage depends on labels placed on the kick.** On the noisier raw-clock labels they do not beat the rule baseline (see the ranking under the [variants table](#the-label-clock-problem-and-two-label-variants)).
+- **Thresholds were chosen with all 7 matches in view.** The detector and the synchronisation are rule-based and touch neither features nor models, but were tuned on the evaluated matches.
+- **Only 7 matches, 14 halves:** the bootstrap intervals are approximate and slightly too narrow.
+- **TabPFN ran on CPU with a 3,000-row context cap** (stratified subsample above it). "TabPFN (full context)" covers the leave-one-match-out folds only; uncapped learning curves would need a GPU.
+- **XGBoost's inner cross-validation is not grouped by match.** This affects only which of four fixed configurations is chosen, never the held-out match.
+- **TabPFN v3.5 weights are under a non-commercial licence** ([licences](#data-citation-and-licences)): this is a research comparison, not a product.
 
 ## Method
 
@@ -110,12 +117,12 @@ Per match: tracking frames (25 fps), events of every type in the feed, candidate
 
 This is the main engineering finding. The event feed's timestamps scatter by around a second around the touch they describe: the event clock is offset from the tracking by a different amount in each match half, the offset drifts within a half, and set pieces are logged before the ball is played. Against the event clock, even after a per-half offset, the plan's target of 95% of passes and shots with a candidate within 0.5 s is missed by a wide margin, and loosening the detector does not help: it already finds almost every real kick (kick recall below). A label 1 s late is often nearer to the reception than to the pass, so a plain tolerance puts labels on the wrong touch.
 
-Two label variants are therefore built on the same candidates and features ([`labels.py`](src/tracking_events/labels.py), [`build_dataset.py`](src/tracking_events/build_dataset.py)):
+The classes are pass (including crosses and set-piece passes: throw-ins, corners, free kicks, goal kicks and kick-offs), shot, other (duels, tackles, clearances, recoveries, deflections and other ball contacts) and no event. Two label variants are therefore built on the same candidates and features ([`labels.py`](src/tracking_events/labels.py), [`build_dataset.py`](src/tracking_events/build_dataset.py)):
 
-- **`synced` (primary, tolerance 0.5 s).** A constant offset is estimated per match half; then each pass and shot is moved onto the kick made by the player the event names (the ball leaves that player at speed, searched within ±3 s), found in the tracking without looking at candidates. "Other" events carry no usable player id for this and stay on the per-half-offset clock.
-- **`rawclock` (the plan's fallback, tolerance 1.0 s).** Per-half offset only, with the tolerance widened to 1.0 s, as the plan prescribes when the label matching rate is low.
+- **`synced` (primary, tolerance 0.5 s).** A constant offset is estimated per match half (the offset that lines up most passes with a candidate where the named passer is at the ball); then each pass and shot is moved onto the kick made by the player the event names (the ball leaves that player at speed, searched within ±3 s of the offset time). This per-event move reads only the event and the tracking, never the candidates; the per-half offset that centres its search window does read them. "Other" events carry no usable player id for this and stay on the per-half-offset clock.
+- **`rawclock` (tolerance 1.0 s).** Per-half offset only, with the tolerance widened to 1.0 s: the plan's fallback for a low label matching rate, with the offset per half instead of per match.
 
-Candidates are matched one-to-one to labelled events (maximum matching, then minimum total time difference); unmatched candidates are "no event", unmatched events are end-to-end misses. All models are scored on both variants; the learning curves use the primary variant only.
+Candidates are matched one-to-one to labelled events (maximum matching, then minimum total time difference); unmatched candidates are "no event", unmatched events are end-to-end misses. Rules, XGBoost and capped TabPFN are scored on both variants; the uncapped TabPFN and the learning curves use the primary variant only.
 
 <!-- BEGIN GENERATED: variants_table -->
 
@@ -130,6 +137,8 @@ Leave-one-match-out F1 on both label variants. The variants use different labels
 | TabPFN (3,000-row context) | `synced` (0.5 s) | 0.88 | 0.53 | 0.90 | 0.65 |
 | TabPFN (3,000-row context) | `rawclock` (1.0 s) | 0.50 | 0.30 | 0.41 | 0.37 |
 
+Ranking by point estimate. On the `synced` labels a learned model scores highest on all 4 metrics (TabPFN (3,000-row context) on end-to-end pass F1, end-to-end macro F1 and candidate pass F1; XGBoost on candidate macro F1). On the `rawclock` labels the ranking reverses: the rule baseline scores above both learned models on 4 of 4 metrics.
+
 *Complete (`rawclock`): every model listed has all 7 folds.*
 
 Why two variants: how many labelled passes and shots have a candidate nearby, on each label clock (all 7 matches pooled; `results/candidate_recall.json`).
@@ -137,13 +146,16 @@ Why two variants: how many labelled passes and shots have a candidate nearby, on
 | Passes and shots | within 0.5 s | within 1.0 s |
 | --- | ---: | ---: |
 | Candidate recall, raw event clock (detector-independent) | 65.2% | 88.2% |
-| Candidate recall, per-half offset (`rawclock` labels; detector-independent) | 67.8% | 88.8% |
+| Candidate recall, per-half offset (`rawclock` labels; offset fitted to candidates) | 67.8% | 88.8% |
 | Candidate recall, synchronised (`synced` labels; high partly by construction) | 95.1% | 97.0% |
 | Candidate recall, shots only, synchronised | 81.3% | 85.4% |
 | One-to-one label matching rate, per-half offset | 66.4% | 86.3% |
 | One-to-one label matching rate, synchronised | 93.9% | 95.7% |
 
+- Held-out check of the per-half offset (fitted on every other pass and scored on the rest, both ways round, so each of the 6,062 passes is scored once): 66.5% / 89.3% of passes have a candidate within 0.5 s / 1.0 s, against 65.7% / 88.8% with no offset, so the per-half-offset recall is only nearly detector-independent.
+- Per-half clock offsets range from -0.88 s to +1.20 s; the two halves of one match differ by up to 1.60 s.
 - Synchronised onto their own player's kick: 5,555 of 6,062 passes (91.6%) and 127 of 171 shots (74.3%); the rest keep the per-half-offset time.
+- Of the 551 passes and shots that could not be synchronised, 216 are still matched to a candidate by time in the `synced` variant, probably often on a wrong touch (derived from `matching` and `variants.agreement`).
 - Kick recall (a candidate within 0.12 s / 0.25 s of a kick the synchronisation found; only those kicks are in the denominator): 96.2% / 98.8%.
 - "Other" events stay on the per-half-offset clock: in the `synced` variant only 44.2% of them receive their own candidate at 0.5 s.
 
@@ -165,9 +177,9 @@ Not used, by design: the event feed, the possession flag in the tracking feed (o
 
 ### Models
 
-[`models.py`](src/tracking_events/models.py) puts three models behind one interface; all read exactly the 33 features.
+[`models.py`](src/tracking_events/models.py) puts three models behind one interface; all receive the same 33 features (the rules use seven of them).
 
-- **Rules.** The plan's baseline (ball heading to goal above a speed threshold means shot; possession moving away from the player means pass) plus one rule for "other" (an opponent reaches the ball almost at once). Five thresholds are chosen per training set from a fixed grid by training macro F1, so the baseline is not a straw man.
+- **Rules.** The plan's baseline (ball heading to goal above a speed threshold means shot; a possession change means pass, read here as: the nearest player changes within 1 s and the ball leaves fast, a tracking proxy, since the feed's possession flag is not used) plus one rule for "other" (an opponent reaches the ball almost at once). Five thresholds are chosen per training set from a fixed grid by training macro F1, so the baseline is not a straw man.
 - **XGBoost.** A fixed grid of four configurations, selected by stratified 3-fold CV on the training rows, then refit on all of them.
 - **TabPFN (3,000-row context).** No tuning: library defaults on CPU with a fixed seed. Training sets above the cap are subsampled, stratified by class. **TabPFN (full context)** is the same without the cap, run on the leave-one-match-out folds only.
 
@@ -179,6 +191,33 @@ Not used, by design: the event feed, the possession flag in the tracking feed (o
 - **Candidate level:** per-class precision, recall and F1 over all candidate rows pooled over the folds; macro F1 over no event, pass, shot and other. **End to end:** labelled events matched one-to-one to candidates predicted as their class within the tolerance; events without any candidate are misses; macro F1 over pass, shot and other.
 - **Intervals:** percentile bootstrap resampling match halves. Model differences are paired: both models are scored on the same resampled halves.
 - **Learning curves:** macro F1 (and pass F1) against the number of training rows and the number of training matches. Each repeat holds out one match (balanced: each match is held out once before any is held out twice) and draws nested training subsets from the other six, identical for every model. The plan's target is 10 repeats; tables use only repeats that every compared model has finished.
+
+#### Per-class precision and recall
+
+<!-- BEGIN GENERATED: per_class_table -->
+
+Per class, primary `synced` labels (tolerance 0.5 s), pooled over the held-out matches. Each cell: precision / recall / F1. Support: labelled events (end to end) or candidate rows (candidate level).
+
+**End to end:**
+
+| Class (support) | Rules | XGBoost | TabPFN (3,000-row context) | TabPFN (full context) |
+| --- | ---: | ---: | ---: | ---: |
+| pass (6,062) | 0.79 / 0.76 / 0.78 | 0.89 / 0.88 / 0.88 | 0.89 / 0.88 / 0.88 | 0.89 / 0.88 / 0.89 |
+| shot (171) | 0.46 / 0.42 / 0.44 | 0.77 / 0.50 / 0.61 | 0.78 / 0.57 / 0.66 | 0.73 / 0.61 / 0.67 |
+| other (3,083) | 0.27 / 0.21 / 0.24 | 0.43 / 0.05 / 0.09 | 0.47 / 0.03 / 0.05 | 0.50 / 0.03 / 0.06 |
+
+**Candidate level:**
+
+| Class (support) | Rules | XGBoost | TabPFN (3,000-row context) | TabPFN (full context) |
+| --- | ---: | ---: | ---: | ---: |
+| no event (9,047) | 0.90 / 0.78 / 0.84 | 0.86 / 0.92 / 0.89 | 0.85 / 0.93 / 0.89 | 0.86 / 0.94 / 0.89 |
+| pass (5,713) | 0.78 / 0.80 / 0.79 | 0.88 / 0.93 / 0.90 | 0.88 / 0.93 / 0.90 | 0.88 / 0.93 / 0.91 |
+| shot (138) | 0.45 / 0.50 / 0.47 | 0.75 / 0.60 / 0.67 | 0.75 / 0.68 / 0.71 | 0.71 / 0.74 / 0.73 |
+| other (1,363) | 0.20 / 0.35 / 0.25 | 0.37 / 0.10 / 0.16 | 0.41 / 0.06 / 0.10 | 0.45 / 0.06 / 0.11 |
+
+*Complete: every model listed has all 7 folds.*
+
+<!-- END GENERATED: per_class_table -->
 
 ![Leave-one-match-out F1 per class with bootstrap intervals, candidate level and end to end, for Rules, XGBoost and TabPFN](figures/results_overview.png)
 
@@ -211,7 +250,7 @@ Paired differences on the same held-out matches (`synced` labels); the bootstrap
 
 **By training rows** (3 of 10 planned repeats, the repeats complete for every model shown; candidate level, `synced` labels; mean ± std over repeats):
 
-| Training size | Rules macro F1 | XGBoost macro F1 | TabPFN macro F1 | TabPFN minus XGBoost (macro) | TabPFN wins | Rules pass F1 | XGBoost pass F1 | TabPFN pass F1 |
+| Training size | Rules macro F1 | XGBoost macro F1 | TabPFN (3,000-row context) macro F1 | TabPFN (3,000-row context) minus XGBoost (macro) | Repeats won by TabPFN (3,000-row context) | Rules pass F1 | XGBoost pass F1 | TabPFN (3,000-row context) pass F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 100 rows | 0.598 ± 0.016 | 0.485 ± 0.075 | 0.528 ± 0.102 | +0.043 ± 0.029 | 3 of 3 | 0.791 ± 0.028 | 0.823 ± 0.047 | 0.874 ± 0.005 |
 | 300 rows | 0.587 ± 0.035 | 0.571 ± 0.059 | 0.590 ± 0.060 | +0.020 ± 0.015 | 3 of 3 | 0.788 ± 0.026 | 0.852 ± 0.032 | 0.888 ± 0.010 |
@@ -225,7 +264,7 @@ Paired differences on the same held-out matches (`synced` labels); the bootstrap
 
 **By training matches** (3 of 10 planned repeats, the repeats complete for every model shown; candidate level, `synced` labels; mean ± std over repeats):
 
-| Training size | Rules macro F1 | XGBoost macro F1 | TabPFN macro F1 | TabPFN minus XGBoost (macro) | TabPFN wins | Rules pass F1 | XGBoost pass F1 | TabPFN pass F1 |
+| Training size | Rules macro F1 | XGBoost macro F1 | TabPFN (3,000-row context) macro F1 | TabPFN (3,000-row context) minus XGBoost (macro) | Repeats won by TabPFN (3,000-row context) | Rules pass F1 | XGBoost pass F1 | TabPFN (3,000-row context) pass F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 match (2,203 rows) | 0.587 ± 0.028 | 0.607 ± 0.061 | 0.614 ± 0.057 | +0.007 ± 0.006 | 3 of 3 | 0.790 ± 0.027 | 0.896 ± 0.023 | 0.910 ± 0.014 |
 | 2 matches (4,359 rows) | 0.588 ± 0.009 | 0.656 ± 0.017 | 0.616 ± 0.036 | -0.040 ± 0.035 | 0 of 3 | 0.789 ± 0.027 | 0.902 ± 0.020 | 0.909 ± 0.018 |
@@ -235,6 +274,8 @@ Paired differences on the same held-out matches (`synced` labels); the bootstrap
 | 6 matches (13,965 rows) | 0.589 ± 0.008 | 0.659 ± 0.024 | 0.642 ± 0.011 | -0.017 ± 0.013 | 0 of 3 | 0.790 ± 0.029 | 0.915 ± 0.012 | 0.915 ± 0.010 |
 
 *Repeats used: 0, 1, 2 (macro F1 from the file's `summary` / `paired_tabpfn_minus_xgboost` entries, which cover exactly these repeats; pass F1 computed from the per-repeat `rows`); partial: 3 of 10 planned repeats.*
+
+*From 2 matches on (more than 3,000 training rows) TabPFN is fitted on a class-stratified 3,000-row subsample, while XGBoost and the rules see every row.*
 
 <!-- END GENERATED: learning_curve_table -->
 
@@ -275,15 +316,17 @@ Rows only one model gets right, compared with all candidates (group mean minus o
 
 ![Row-normalised confusion matrices for Rules, XGBoost and TabPFN, candidate level](figures/confusion.png)
 
-The two learned models agree on most candidates and fail on largely the same ones; most disagreements involve "other" and "no event", the two classes whose labels are least reliable. Candidates where only one model is right are crowded moments (more players and opponents near the ball, the ball in the air, possession changing): duels and contested balls, where a touch is ambiguous from positions alone. The confusion matrices show the same picture: passes are almost never predicted as shots, and the largest single error of both learned models is "other" predicted as "no event".
+The two learned models agree on most candidates and fail on largely the same ones; most disagreements are about whether a candidate is an event at all (no event against pass or other). Candidates where only one model is right are crowded moments (more players and opponents near the ball, the ball in the air, possession changing): duels and contested balls, where a touch is ambiguous from positions alone. The confusion matrices show the same picture: passes are almost never predicted as shots, and the largest single error of both learned models is "other" predicted as "no event".
 
 ## Reproduce
 
 **Prerequisites**
 
 - Python 3.13 and [uv](https://github.com/astral-sh/uv). The results here come from a cloud machine with 4 CPU cores, about 16 GB of RAM and no GPU; parsing one match's tracking needs several GB of RAM.
-- A Prior Labs account with the TabPFN model licence accepted, and an API key in the environment as `TABPFN_TOKEN` (headless machines also need `TABPFN_NO_BROWSER=1`; the run here also set `TABPFN_ALLOW_CPU_LARGE_DATASET=true`).
-- Network access to `huggingface.co` (dataset mirror and TabPFN weights) and `api.priorlabs.ai` (TabPFN licence check).
+- A Prior Labs account: sign in at platform.priorlabs.ai, accept the TabPFN model licence and create an API key ([`PLAN.md`](PLAN.md)). Put the key in the environment as `TABPFN_TOKEN` (headless machines also need `TABPFN_NO_BROWSER=1`; the run here also set `TABPFN_ALLOW_CPU_LARGE_DATASET=true`).
+- Network access to `huggingface.co`, `*.huggingface.co` and `*.hf.co` (dataset mirror and TabPFN weights; large files are served from `*.hf.co`) and `api.priorlabs.ai` (licence check).
+- About 1 GB of disk for the TabPFN weights and cache, plus room for the data under `data/`.
+- Package versions are not pinned (`pyproject.toml` has no pins and there is no lockfile). To reproduce exactly, install the versions listed in the [run configuration](#run-configuration).
 
 **Steps**
 
@@ -295,12 +338,12 @@ make dataset       # candidates + labels (both variants) + features -> data/data
 make experiments   # all models, LOMO + learning curves -> results/*.json (scripts/run_full.sh)
 make figures       # figures and the pitch animation -> figures/
 make readme        # regenerate every number in this README from results/*.json
-make test          # unit tests
+make test          # unit tests, including slow model tests that fit TabPFN (token and network needed)
 ```
 
-`make experiments` runs `scripts/run_full.sh`, which is ordered so that a complete if coarser set of results exists early: leave-one-match-out, learning curves with 3 repeats, the `rawclock` variant, uncapped TabPFN, then the learning curves extended to 10 repeats. Every finished fold and learning-curve point is cached under `results/cache/` (git-ignored), so an interrupted run resumes where it stopped. Measured wall times per stage are in the [run configuration](#run-configuration). Do not run the experiments with `python -O`: the leakage guards are assertions. `python -m tracking_events.readme_tables --check` exits non-zero if any generated block in this README is out of date.
+`make experiments` runs `scripts/run_full.sh`, which is ordered so that a complete if coarser set of results exists early: leave-one-match-out, learning curves at the plan's fallback number of repeats, the `rawclock` variant, uncapped TabPFN, then the learning curves extended to the plan's full number of repeats. Every finished fold and learning-curve point is cached under `results/cache/` (git-ignored), so an interrupted run resumes where it stopped. Cache names do not encode code changes: after changing model code, clear the cache with `make clean` (it also removes the derived dataset files). Measured wall times per stage are in the [run configuration](#run-configuration). Do not run the experiments with `python -O`: the leakage guards are assertions. `python -m tracking_events.readme_tables --check` exits non-zero if any generated block in this README is out of date.
 
-**What is cached where.** Raw and derived data live under `data/` and TabPFN weights in TabPFN's own cache outside the repository (`~/.cache/tabpfn/`); both are git-ignored, as are `results/cache/` and `logs/`. Raw data, model weights and the API token are never committed; the token is read only by the tabpfn library from the environment.
+**What is cached where.** Raw and derived data live under `data/`, which is git-ignored, as are `results/cache/` and `logs/`. TabPFN weights live in TabPFN's own cache outside the repository (`~/.cache/tabpfn/`). Raw data, model weights and the API token are never committed. The tabpfn library reads the token from the environment and also stores a copy in `~/.cache/tabpfn/auth_token` (outside the repository); delete that file and revoke the key when you are done.
 
 ### Run configuration
 
@@ -340,16 +383,21 @@ kloppy 3.19.1 was used for loading (not recorded in `run_config.json`; see [`NOT
 
 ## Deviations from the plan
 
-The full log of decisions, review outcomes and caveats is [`NOTES.md`](NOTES.md). The most important deviations:
+The full log of decisions, review outcomes and bug fixes is [`NOTES.md`](NOTES.md). The deviations:
 
 1. **Two match IDs in the plan do not exist** in the open dataset; `J03WQQ` and `J03WR9` replace them (`schema.MATCH_IDS`).
 2. **Per-event label synchronisation is the primary label variant.** The plan's fallback for clock drift (offset plus a 1.0 s tolerance) is kept as the `rawclock` robustness check; see [the label-clock problem](#the-label-clock-problem-and-two-label-variants).
-3. **The 95% candidate-recall target is met only against synchronised labels**, not on any detector-independent clock.
-4. **Too few shots for stable scores**, so passes are the headline class and shots are reported with wide intervals (the plan's fallback).
-5. **TabPFN's context is capped at 3,000 rows on CPU** (the plan's own CPU assumption); an uncapped TabPFN is run on the leave-one-match-out folds to show what the cap costs.
-6. **The rule baseline has a rule for "other"** in addition to the pass and shot rules the plan names, and its thresholds are fitted per training set.
-7. **Held-out matches in the learning curve are balanced** across repeats rather than drawn freely (the plan does not say which match is held out).
-8. **Two review-driven fixes before any experiment ran:** the learning-curve cache is keyed by a fingerprint of the data, so it cannot serve stale results; and a direction-change angle bug at restart kicks was fixed together with caps on non-physical ball speeds.
+3. **The 95% candidate-recall target is met only against synchronised labels** (pooled passes and shots; shots alone miss it even on synchronised labels), not on the raw event clock or the per-half-offset clock.
+4. **The clock offset is estimated per match half, not per match** as the plan's fallback says; the two halves of one match can differ by more than a second (offsets under the variants table).
+5. **Too few shots for stable scores**, so passes are the headline class and shots are reported with wide intervals (the plan's fallback).
+6. **TabPFN's context is capped at 3,000 rows on CPU** (the plan's own CPU assumption); an uncapped TabPFN is run on the leave-one-match-out folds to show what the cap costs.
+7. **The rule baseline has a rule for "other"** in addition to the pass and shot rules the plan names, and its thresholds are fitted per training set.
+8. **Held-out matches in the learning curve are balanced** across repeats rather than drawn freely (the plan does not say which match is held out).
+9. **The detector's acceleration threshold was loosened from 15 to 10 m/s²** (the plan's fallback for low candidate recall).
+10. **Events logged within one frame of each other are merged into one scoring event**, since one touch can carry only one label.
+11. **"Other" covers more event types than the plan's duel, clearance and tackle:** also recoveries, deflections and other ball actions.
+12. **Learning curves run on the primary label variant only** (compute).
+13. **Per-class precision and recall** are reported under [Evaluation](#per-class-precision-and-recall) from `results/lomo_metrics.json`, not in the lead table, which shows F1.
 
 ## Repository layout
 
@@ -368,9 +416,13 @@ src/tracking_events/
   readme_tables.py   renders every number in this README from results/*.json (make readme)
 scripts/             preflight checks and the staged full run (run_full.sh)
 tests/               unit tests (make test)
-results/             result JSON (committed); results/cache/ is git-ignored
+results/             result JSON and Markdown summaries (committed); results/cache/ is git-ignored
 figures/             committed figures and animation
+.claude/agents/      the builder and reviewer sub-agent definitions used to build this repository
+Makefile             make setup / data / dataset / experiments / figures / readme / test / clean
+pyproject.toml       package metadata and unpinned dependencies
 PLAN.md, NOTES.md    the plan and the log of decisions and deviations
+KICKOFF.md           the kickoff prompt of the build session
 ```
 
 ## Data, citation and licences
@@ -379,7 +431,7 @@ PLAN.md, NOTES.md    the plan and the log of decisions and deviations
 
 > Bassek, M., Rein, R., Weber, H. et al. An integrated dataset of spatiotemporal and event data in elite soccer. *Scientific Data* 12, 195 (2025). https://doi.org/10.1038/s41597-025-04505-y
 
-**TabPFN** is by Prior Labs ([github.com/PriorLabs/TabPFN](https://github.com/PriorLabs/TabPFN)). The `tabpfn` Python package is under the Apache 2.0 licence. The weights used here are `tabpfn-v3.5-20260909` (TabPFN v3.5, exact package and weights versions in the [run configuration](#run-configuration)); their model card on Hugging Face ([Prior-Labs/tabpfn_3_5](https://huggingface.co/Prior-Labs/tabpfn_3_5)) gives the licence as `tabpfn-3-5-license-v1.0`, the "TABPFN-3.5 Non-Commercial License". The card states: "the model, its derivatives, and its outputs cannot be used for any commercial or production purpose." Anyone reusing this pipeline commercially needs a commercial TabPFN licence or another model.
+**TabPFN** is by Prior Labs ([github.com/PriorLabs/TabPFN](https://github.com/PriorLabs/TabPFN)). The `tabpfn` Python package is under the Apache 2.0 licence. The weights used here are `tabpfn-v3.5-20260909` (TabPFN v3.5, exact package and weights versions in the [run configuration](#run-configuration)); their model card on Hugging Face ([Prior-Labs/tabpfn_3_5](https://huggingface.co/Prior-Labs/tabpfn_3_5)) gives the licence as `tabpfn-3-5-license-v1.0`, the "TABPFN-3.5 Non-Commercial License". The card states: "The key restriction is that the model, its derivatives, and its outputs cannot be used for any commercial or production purpose. This includes, but is not limited to, revenue-generating products, competitive benchmarking for procurement, client deliverables, or using the model’s results for internal commercial decision-making." Anyone reusing this pipeline commercially needs a commercial TabPFN licence or another model.
 
 **Other software.** [kloppy](https://github.com/PySport/kloppy) (BSD 3-Clause) for loading the data and [XGBoost](https://github.com/dmlc/xgboost) (Apache 2.0) for the boosting baseline.
 

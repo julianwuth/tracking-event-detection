@@ -197,6 +197,7 @@ def make_recall() -> dict[str, Any]:
                 {"measure": "matching_rate", "tolerance_s": 0.5, "label_name": "other",
                  "n_events": 3083, "n_matched": 1363, "match_id": "ALL", "recall": 0.442},
             ]},
+            "agreement": {"n_synced_pass_shot": 80, "n_matched_synced": 75},
             "sync": {"counts": {"pass": {"n": 6062, "n_synced": 5555},
                                 "shot": {"n": 171, "n_synced": 127}},
                      "share_synced": {"pass": 0.916364, "shot": 0.74269}},
@@ -213,8 +214,16 @@ def make_recall() -> dict[str, Any]:
         },
         "sweep": [{"setting": "chosen (default)", "kick_recall_0.12": 0.962,
                    "kick_recall_0.25": 0.9875}],
+        "clock_crossfit": [
+            {"clock": "none", "n_events": 6062, "recall_0.5": 0.656549, "recall_1.0": 0.888486},
+            {"clock": "per match", "n_events": 6062, "recall_0.5": 0.66, "recall_1.0": 0.89},
+            {"clock": "per period (chosen)", "n_events": 6062, "recall_0.5": 0.665457,
+             "recall_1.0": 0.892775},
+        ],
         "per_match": [{"match_id": m, "n_candidates": 2323,
-                       "events_per_class": {"pass": 866, "other": 440, "shot": 24}}
+                       "events_per_class": {"pass": 866, "other": 440, "shot": 24},
+                       "offsets_s": {"1": -0.4, "2": 1.2} if m == "J03WOH"
+                       else {"1": 0.1, "2": -0.2}}
                       for m in MATCHES],
     }
 
@@ -374,7 +383,8 @@ def test_model_without_complete_repeat_is_named() -> None:
     assert st is not None and st.models == ["rules", "xgboost"]
     assert "TabPFN: no complete repeat yet" in st.notes
     lc = rt.block_learning_curve_table(res)
-    assert "TabPFN macro F1" not in lc and "TabPFN: no complete repeat yet" in lc
+    assert "TabPFN (3,000-row context) macro F1" not in lc
+    assert "TabPFN: no complete repeat yet" in lc
     assert "not yet available for both TabPFN and XGBoost" in rt.block_headline(res)
 
 
@@ -405,59 +415,151 @@ def test_json_summary_used_only_when_it_covers_the_same_repeats() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_headline_interval_containing_zero_says_indistinguishable() -> None:
+def test_headline_interval_containing_zero_says_no_clear_difference() -> None:
     text = rt.block_headline(results(lomo=make_lomo(diff=0.002, ci=(-0.003, 0.006))))
-    assert "statistically indistinguishable" in text
-    assert "+0.002 [-0.003, +0.006]" in text
-    assert "ahead by" not in text.split("Without the context cap")[0]
-    assert "full context ahead by 0.010 [+0.001, +0.020]" in text
-    # uncapped TabPFN is clearly ahead of capped TabPFN in this fixture: it alone is named
-    assert "the highest-scoring model, TabPFN (full context), finds" in text
-
-
-def test_headline_pass_sentence_names_tied_models() -> None:
-    text = rt.block_headline(results(lomo=make_lomo(models=("rules", "xgboost", "tabpfn"))))
-    assert "the two highest-scoring models, TabPFN (3,000-row context) and XGBoost, find" in text
-    assert "the paired interval of their difference contains 0" in text
-    lomo = make_lomo()
-    lomo["variants"]["synced"]["paired"]["tabpfn_full_minus_tabpfn"] = paired_block(
-        0.004, (-0.002, 0.01), a="tabpfn_full", b="tabpfn"
-    )
-    text = rt.block_headline(results(lomo=lomo))
-    assert "the two highest-scoring models, TabPFN (full context) and TabPFN (3,000-row" in text
+    six = text.split("All six training matches:**")[1].split("\n")[0]
+    assert "TabPFN (3,000-row context) and XGBoost show no clear difference" in six
+    assert "statistically indistinguishable" not in text
+    assert "+0.002 [-0.003, +0.006]" in six
+    assert "ahead" not in six.split("Without the cap")[0]
+    assert ("Without the cap: the uncapped model is ahead on end-to-end pass F1 by 0.010 "
+            "[+0.001, +0.020]") in six
+    assert "Full training size" not in text
 
 
 @pytest.mark.parametrize(
     ("diff", "ci", "winner"),
-    [(0.02, (0.005, 0.035), "TabPFN ahead by 0.020"),
-     (-0.02, (-0.035, -0.005), "XGBoost ahead by 0.020")],
+    [(0.02, (0.005, 0.035), "TabPFN ahead on end-to-end pass F1 by 0.020 [+0.005, +0.035]"),
+     (-0.02, (-0.035, -0.005), "XGBoost ahead on end-to-end pass F1 by 0.020 [-0.035, -0.005]")],
 )
 def test_headline_interval_excluding_zero_names_the_model_ahead(
     diff: float, ci: tuple[float, float], winner: str
 ) -> None:
     text = rt.block_headline(results(lomo=make_lomo(diff=diff, ci=ci)))
-    assert winner in text
-    assert "statistically indistinguishable" not in text.split("Full training size")[1].split(
-        "Without the context cap")[0]
-    assert "the highest-scoring model," in text
+    six = text.split("All six training matches:**")[1].split("Without the cap")[0]
+    assert winner in six
+    assert "no clear difference" not in six
 
 
-def test_headline_tabpfn_above_and_below_on_learning_curve() -> None:
-    # TabPFN starts higher and XGBoost catches up (see curve_rows): above at small sizes.
+def test_paired_sentence_groups_metrics_and_brief_mode() -> None:
+    blk = paired_block(0.01, (0.001, 0.02), a="tabpfn_full", b="tabpfn")
+    blk["candidate_macro_f1"]["ci95"] = [-0.01, 0.02]
+    blk["end_to_end_macro_f1"]["ci95"] = [-0.01, 0.02]
+    full = rt.paired_sentence(blk, "A", "B", "a", "b")
+    assert full.startswith("A minus B, paired on the 7 held-out matches both have: a ahead on")
+    assert "no clear difference on both macro F1s." in full
+    brief = rt.paired_sentence(blk, "A", "B", "a", "b", brief=True)
+    assert brief.startswith("a is ahead on end-to-end pass F1 by 0.010 [+0.001, +0.020] and "
+                            "candidate-level pass F1 by 0.010")
+    quiet = rt.paired_sentence(paired_block(0.0, (-0.01, 0.01)), "A", "B", "a", "b",
+                               show_folds=False)
+    assert quiet.startswith("A and B show no clear difference: the paired 95% interval")
+
+
+PASS_LABELS = ("`synced` labels: event-feed passes moved onto the named player's kick in "
+               "the tracking")
+
+
+def _set_pass(lomo: dict[str, Any], name: str, f1: float, ci: tuple[float, float],
+              variant: str = "synced") -> None:
+    rec = lomo["variants"][variant]["models"][name]["end_to_end"]["per_class"]["pass"]
+    rec["f1"], rec["f1_ci95"] = f1, list(ci)
+
+
+def test_headline_pass_lists_every_overlapping_model() -> None:
+    text = rt.block_headline(results())
+    line = next(x for x in text.splitlines() if x.startswith("- **Passes"))
+    assert PASS_LABELS in line
+    # e2e pass F1: full 0.89 [0.87, 0.91], capped 0.882, xgboost 0.88, all intervals overlap
+    assert ("all learned models reach end-to-end F1 0.88–0.89 (TabPFN (full context) 0.89 "
+            "[0.87, 0.91], TabPFN (3,000-row context) 0.88 [0.86, 0.90], XGBoost 0.88 "
+            "[0.86, 0.90]); the rules reach 0.82.") in line
+    assert "TabPFN (full context) is highest by 0.008:" in line
+    # the JSON pairs full with capped (interval excludes 0) but not full with XGBoost
+    assert "paired lead over TabPFN (3,000-row context) +0.010 [+0.001, +0.020]" in line
+    assert "no clear difference from XGBoost (overlapping intervals)" in line
+    assert "the highest-scoring model," not in line
+
+
+def test_headline_pass_paired_interval_with_zero_says_no_clear_difference() -> None:
+    text = rt.block_headline(results(lomo=make_lomo(models=("rules", "xgboost", "tabpfn"))))
+    line = next(x for x in text.splitlines() if x.startswith("- **Passes"))
+    assert "all learned models reach end-to-end F1 0.88 (TabPFN (3,000-row context)" in line
+    assert ("TabPFN (3,000-row context) is highest by 0.002: no clear difference from XGBoost "
+            "(paired +0.002 [-0.003, +0.006])") in line
+
+
+def test_headline_pass_non_overlapping_model_is_clearly_below() -> None:
+    lomo = make_lomo()
+    _set_pass(lomo, "xgboost", 0.70, (0.68, 0.72))
+    line = next(x for x in rt.block_headline(results(lomo=lomo)).splitlines()
+                if x.startswith("- **Passes"))
+    assert "all learned models" not in line
+    assert ("TabPFN (full context) reaches end-to-end F1 0.89 [0.87, 0.91], TabPFN (3,000-row "
+            "context) 0.88 [0.86, 0.90] overlaps with it, and XGBoost 0.70 [0.68, 0.72] is "
+            "clearly below (the intervals do not overlap)") in line
+    assert "no clear difference from XGBoost" not in line
+
+
+def test_headline_pass_paired_difference_is_read_from_the_best_models_side() -> None:
+    lomo = make_lomo()
+    _set_pass(lomo, "tabpfn_full", 0.87, (0.85, 0.89))  # capped TabPFN (0.882) is now best
+    lomo["variants"]["synced"]["paired"]["tabpfn_full_minus_tabpfn"] = paired_block(
+        -0.012, (-0.02, -0.004), a="tabpfn_full", b="tabpfn"
+    )
+    line = next(x for x in rt.block_headline(results(lomo=lomo)).splitlines()
+                if x.startswith("- **Passes"))
+    assert "TabPFN (3,000-row context) is highest by 0.002" in line
+    assert "paired lead over TabPFN (full context) +0.012 [+0.004, +0.020]" in line
+    assert "no clear difference from XGBoost (paired +0.002 [-0.003, +0.006])" in line
+
+
+def test_headline_data_efficiency_names_the_cap() -> None:
+    head = rt.block_headline(results())
+    line = next(x for x in head.splitlines() if x.startswith("- **Data efficiency"))
+    assert "learning curves, candidate level, 3 of 10 planned repeats" in line
+    # TabPFN starts higher and XGBoost catches up (see curve_rows)
+    assert ("TabPFN (3,000-row context) vs XGBoost, mean macro F1: higher up to 1,000 rows "
+            "(9 of 9 repeats won) and up to 3 matches (9 of 9), lower from 3,000 rows on "
+            "(0 of 6) and from 4 matches on (0 of 9)") in line
+    assert ("in pass F1 it is above up to 1,000 rows and up to 3 matches, below from 3,000 rows "
+            "on and from 4 matches on") in line
+    assert ("Beyond 3,000 training rows (from 2 matches on) TabPFN sees a 3,000-row subsample "
+            "while XGBoost sees every row.") in line
+    assert "95% of its own best" not in head
+    assert "Mean macro F1 of TabPFN vs XGBoost" not in head
+
+
+def test_headline_data_efficiency_above_everywhere_and_below_everywhere() -> None:
+    high = rt.block_headline(results(curve=make_curve(tabpfn_shift=0.2)))
+    line = next(x for x in high.splitlines() if x.startswith("- **Data efficiency"))
+    assert "higher at every size by rows (15 of 15 repeats won) and at every size by matches" in line
+    assert "in pass F1 it is above at every size." in line
+    assert "lower" not in line
+    low = rt.block_headline(results(curve=make_curve(tabpfn_shift=-0.2)))
+    line = next(x for x in low.splitlines() if x.startswith("- **Data efficiency"))
+    assert "mean macro F1: lower at every size by rows (0 of 15 repeats won)" in line
+    assert "in pass F1 it is below at every size." in line
+
+
+def test_compare_sizes_above_and_below() -> None:
     st = rt.curve_stats(results(), "rows")
     assert st is not None
     cmp = rt.compare_sizes(st)
     assert cmp["above"] == [100, 300, 1000] and cmp["below"] == [3000, None]
-    head = rt.block_headline(results())
-    assert ("Mean macro F1 of TabPFN vs XGBoost: above at 100 rows (3/3), 300 rows (3/3) and "
-            "1,000 rows (3/3); below at 3,000 rows (0/3) and all rows (0/3)") in head
-    # Shift TabPFN down: below everywhere, and the sentence says so.
-    low = results(curve=make_curve(tabpfn_shift=-0.2))
-    st = rt.curve_stats(low, "rows")
+    st = rt.curve_stats(results(curve=make_curve(tabpfn_shift=-0.2)), "rows")
     assert st is not None and rt.compare_sizes(st)["above"] == []
-    head = rt.block_headline(low)
-    assert "Mean macro F1 of TabPFN vs XGBoost: below at 100 rows (0/3)" in head
-    assert "above at" not in head.split("Mean macro F1")[1].split("Mean pass F1")[0]
+
+
+def test_size_group_wording() -> None:
+    rows: list[int | None] = list(ROW_SIZES)
+    assert rt._size_group("rows", [100, 300], rows) == "up to 300 rows"
+    assert rt._size_group("rows", [1000, 3000, None], rows) == "from 1,000 rows on"
+    assert rt._size_group("rows", [300], rows) == "at 300 rows"
+    assert rt._size_group("rows", [100, 1000], rows) == "at 100 rows and 1,000 rows"
+    assert rt._size_group("rows", rows, rows) == "at every size by rows"
+    assert rt._size_group("matches", [2, 3, 4, 5, 6], MATCH_SIZES) == "from 2 matches on"
+    assert rt._size_group("matches", [1], MATCH_SIZES) == "at 1 match"
 
 
 def test_reach_size_rule() -> None:
@@ -469,13 +571,155 @@ def test_reach_size_rule() -> None:
     assert rt.reach_size(st, "xgboost") is None
 
 
-def test_headline_other_class_rule_baseline_note() -> None:
-    lomo = make_lomo()
-    for name, f1 in (("rules", 0.24), ("xgboost", 0.09), ("tabpfn", 0.05), ("tabpfn_full", 0.06)):
+def _set_other(lomo: dict[str, Any], values: dict[str, float]) -> None:
+    for name, f1 in values.items():
         lomo["variants"]["synced"]["models"][name]["end_to_end"]["per_class"]["other"]["f1"] = f1
-    text = rt.block_headline(results(lomo=lomo))
-    assert "are weak:** the best end-to-end F1 is 0.24, from the rule baseline" in text
-    assert "the rule baseline beats both learned models" in text
+
+
+def _other_line(lomo: dict[str, Any]) -> str:
+    return next(x for x in rt.block_headline(results(lomo=lomo)).splitlines()
+                if x.startswith('- **"Other"'))
+
+
+def test_headline_other_class_essentially_undetected() -> None:
+    lomo = make_lomo()
+    _set_other(lomo, {"rules": 0.24, "xgboost": 0.09, "tabpfn": 0.05, "tabpfn_full": 0.06})
+    line = _other_line(lomo)
+    assert ("(duels, tackles, clearances, recoveries, deflections and other ball contacts) are "
+            "essentially undetected by the learned models:** end-to-end F1 0.05–0.09; the rule "
+            "baseline reaches 0.24.") in line
+    assert "weak" not in line
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [({"rules": 0.24, "xgboost": 0.2, "tabpfn": 0.05, "tabpfn_full": 0.06},
+      "are weak:** the best end-to-end F1 is 0.24, from the rule baseline."),
+     ({"rules": 0.24, "xgboost": 0.25, "tabpfn": 0.3, "tabpfn_full": 0.06},
+      "are weak:** the best end-to-end F1 is 0.30, from TabPFN (3,000-row context)."),
+     ({"rules": 0.24, "xgboost": 0.5, "tabpfn": 0.3, "tabpfn_full": 0.06},
+      "are moderate:** the best end-to-end F1 is 0.50, from XGBoost.")],
+)
+def test_headline_other_class_weak_or_moderate(values: dict[str, float], expected: str) -> None:
+    lomo = make_lomo()
+    _set_other(lomo, values)
+    line = _other_line(lomo)
+    assert expected in line
+    assert "essentially undetected" not in line
+
+
+# ---------------------------------------------------------------------------
+# variants block: ranking, clock checks, synchronisation counts
+# ---------------------------------------------------------------------------
+
+
+def test_ranking_learned_models_lead_on_both_variants() -> None:
+    text = rt.ranking_sentence(results())
+    assert ("On the `synced` labels a learned model scores highest on all 4 metrics "
+            "(TabPFN (3,000-row context) on end-to-end pass F1, end-to-end macro F1, candidate "
+            "pass F1 and candidate macro F1).") in text
+    assert "On the `rawclock` labels a learned model scores highest on all 4 metrics" in text
+    assert "reverses" not in text
+
+
+def test_ranking_reverses_when_rules_lead_on_rawclock() -> None:
+    lomo = make_lomo()
+    lomo["variants"]["rawclock"]["models"]["rules"] = model_block(0.80)
+    text = rt.block_variants_table(results(lomo=lomo))
+    assert ("On the `rawclock` labels the ranking reverses: the rule baseline scores above both "
+            "learned models on 4 of 4 metrics.") in text
+    # rules ahead on two metrics only
+    lomo = make_lomo()
+    raw_rules = lomo["variants"]["rawclock"]["models"]["rules"]
+    raw_rules["end_to_end"]["per_class"]["pass"]["f1"] = 0.99
+    raw_rules["candidate"]["per_class"]["pass"]["f1"] = 0.99
+    assert "the rule baseline scores above both learned models on 2 of 4 metrics" in (
+        rt.ranking_sentence(results(lomo=lomo)))
+
+
+def test_ranking_without_reversal_when_rules_lead_on_both() -> None:
+    lomo = make_lomo()
+    lomo["variants"]["synced"]["models"]["rules"] = model_block(0.80)
+    lomo["variants"]["rawclock"]["models"]["rules"] = model_block(0.80)
+    text = rt.ranking_sentence(results(lomo=lomo))
+    assert "On the `synced` labels the rule baseline scores above both learned models on 4 of 4" in text
+    assert "On the `rawclock` labels the rule baseline scores above both learned models on 4 of 4" in text
+    assert "reverses" not in text
+
+
+def test_ranking_not_available_without_rawclock() -> None:
+    text = rt.ranking_sentence(results(lomo=make_lomo(rawclock=())))
+    assert "On the `rawclock` labels: ranking not yet available." in text
+
+
+def test_variants_block_clock_lines() -> None:
+    text = rt.block_variants_table(results())
+    assert "| Candidate recall, raw event clock (detector-independent) |" in text
+    assert ("| Candidate recall, per-half offset (`rawclock` labels; offset fitted to candidates) "
+            "| 67.8% | 88.8% |") in text
+    assert "detector-independent) | 67.8%" not in text
+    assert ("so each of the 6,062 passes is scored once): 66.5% / 89.3% of passes have a "
+            "candidate within 0.5 s / 1.0 s, against 65.7% / 88.8% with no offset, so the "
+            "per-half-offset recall is only nearly detector-independent.") in text
+    assert ("Per-half clock offsets range from -0.40 s to +1.20 s; the two halves of one match "
+            "differ by up to 1.60 s.") in text
+    assert ("Of the 20 passes and shots that could not be synchronised, 15 are still matched to "
+            "a candidate by time") in text
+
+
+def test_variants_block_omits_lines_whose_inputs_are_missing() -> None:
+    rec = make_recall()
+    del rec["clock_crossfit"]
+    del rec["variants"]["agreement"]
+    for pm in rec["per_match"]:
+        del pm["offsets_s"]
+    text = rt.block_variants_table(results(recall=rec))
+    assert "Held-out check" not in text
+    assert "Per-half clock offsets" not in text
+    assert "could not be synchronised" not in text
+    assert "n/a" not in text
+
+
+def test_unsynced_matched_derivation() -> None:
+    rec = make_recall()
+    assert rt.unsynced_matched(rec) == (20, 15)
+    rec["variants"]["agreement"]["n_matched_synced"] = 95  # more than all matched: inconsistent
+    assert rt.unsynced_matched(rec) is None
+
+
+# ---------------------------------------------------------------------------
+# per-class block and learning-curve tables
+# ---------------------------------------------------------------------------
+
+
+def test_per_class_block() -> None:
+    text = rt.block_per_class_table(results())
+    assert "Each cell: precision / recall / F1." in text
+    assert ("| Class (support) | Rules | XGBoost | TabPFN (3,000-row context) | "
+            "TabPFN (full context) |") in text
+    assert "| pass (6,062) | 0.82 / 0.82 / 0.82 | 0.88 / 0.88 / 0.88 |" in text
+    assert "| no event (9,047) | 0.89 / 0.89 / 0.89 |" in text
+    assert "| other (1,363) |" in text and "| shot (171) |" in text
+    assert text.index("**End to end:**") < text.index("**Candidate level:**")
+    lomo = make_lomo()
+    lomo["variants"]["synced"]["models"]["tabpfn_full"] = model_block(0.66, MATCHES[:3])
+    text = rt.block_per_class_table(results(lomo=lomo))
+    assert "| pass (6,062) | 0.82 / 0.82 / 0.82 | 0.88 / 0.88 / 0.88 | 0.88 / 0.88 / 0.88 | " \
+           "running: 3 of 7 folds |" in text
+    assert "incomplete: TabPFN (full context)" in text
+    assert "not yet available" in rt.block_per_class_table(rt.Results(dict.fromkeys(rt.RESULT_FILES))).lower()
+
+
+def test_learning_curve_tables_name_the_capped_model_and_the_cap() -> None:
+    lc = rt.block_learning_curve_table(results())
+    assert "| TabPFN (3,000-row context) macro F1 |" in lc
+    assert "TabPFN (3,000-row context) minus XGBoost (macro)" in lc
+    assert "Repeats won by TabPFN (3,000-row context)" in lc
+    assert "| TabPFN macro F1" not in lc and "| TabPFN pass F1" not in lc
+    rows_part, matches_part = lc.split("**By training matches**")
+    assert "*Beyond 3,000 training rows TabPFN is fitted on a class-stratified" in rows_part
+    assert ("*From 2 matches on (more than 3,000 training rows) TabPFN is fitted on a "
+            "class-stratified 3,000-row subsample") in matches_part
 
 
 # ---------------------------------------------------------------------------
@@ -542,11 +786,16 @@ def test_unknown_and_malformed_markers(tmp_path: Path, capsys: pytest.CaptureFix
 # the real README: no result numbers outside the generated regions
 # ---------------------------------------------------------------------------
 
-# Fixed facts that are not results (PLAN.md, the data, versions, citation).
+# Fixed facts that are not results (PLAN.md, the data, versions, citation). Each is a phrase
+# with its context, so that the same number used as a result ("recall 95%") is still caught.
 ALLOWED = [
-    "0.5 s", "1.0 s", "0.3 s", "3,000", "105 x 68", "Python 3.13", "3.19.1", "tabpfn-v3.5-20260909",
+    "0.5 s", "1.0 s", "0.3 s", "105 x 68", "Python 3.13", "3.19.1", "tabpfn-v3.5-20260909",
     "tabpfn-3-5-license-v1.0", "TABPFN-3.5", "v3.5", "Attribution 4.0", "CC-BY 4.0",
-    "Apache 2.0", "2. Bundesliga", "95%", "12, 195 (2025)",
+    "Apache 2.0", "2. Bundesliga", "12, 195 (2025)",
+    # the plan's recall target and the interval level
+    "95% of passes and shots", "95% candidate-recall target", "95% interval",
+    # the TabPFN context cap
+    "3,000-row context", "3,000-row subsample", "capped at 3,000 rows",
 ]
 NUMBER_RE = re.compile(
     r"\d+(?:\.\d+)?\s?%"  # percentages such as 95.1%
@@ -554,6 +803,17 @@ NUMBER_RE = re.compile(
     r"|\d+\.\d+"  # decimals such as 0.88
     r"|(?<![\w-])\d{3,}(?![\w-])"  # counts of 100 or more
 )
+# Small integers followed by a result noun ("12 shots", "3 repeats won"), with the design
+# integers of the study allowed explicitly.
+SMALL_COUNT_RE = re.compile(
+    r"(?<![\w.,±-])(\d{1,2})\s+(?:(?:labelled|training|held-out|event|planned)\s+)?"
+    r"(shots?|pass(?:es)?|events?|repeats?(?:\s+won)?|match(?:es)?|halves|features|classes"
+    r"|fps|folds|rows|candidates|metrics)\b"
+)
+DESIGN_COUNTS = {
+    ("7", "matches"), ("14", "halves"), ("33", "features"), ("10", "repeats"),
+    ("6", "matches"), ("4", "classes"), ("3", "classes"), ("25", "fps"),
+}
 
 
 def result_like_tokens(text: str) -> list[str]:
@@ -562,12 +822,29 @@ def result_like_tokens(text: str) -> list[str]:
     prose = re.sub(r"https?://\S+", "", prose)  # bare URLs
     for allowed in ALLOWED:
         prose = prose.replace(allowed, "")
-    return sorted({m.group(0) for m in NUMBER_RE.finditer(prose)})
+    found = {m.group(0) for m in NUMBER_RE.finditer(prose)}
+    for m in SMALL_COUNT_RE.finditer(prose):
+        if (m.group(1), m.group(2)) not in DESIGN_COUNTS:
+            found.add(re.sub(r"\s+", " ", m.group(0)))
+    return sorted(found)
 
 
 def test_result_number_scan_catches_numbers() -> None:
-    text = "F1 0.88 and 95.1% of 9,316 events, 171 shots; 0.5 s and 3,000 rows are fine."
-    assert result_like_tokens(text) == ["0.88", "171", "9,316", "95.1%"]
+    text = ("F1 0.88 and 95.1% of 9,316 events, 171 shots, recall 95%, 12 shots, 3 repeats won "
+            "and 3,000 rows; 0.5 s, the 95% interval, a 3,000-row context and the plan's 95% of "
+            "passes and shots are fine.")
+    assert result_like_tokens(text) == [
+        "0.88", "12 shots", "171", "3 repeats won", "3,000", "9,316", "95%", "95.1%",
+    ]
+
+
+def test_result_number_scan_allows_design_integers_only() -> None:
+    design = ("7 matches, 14 halves, 33 features, 10 repeats planned, 6 training matches, "
+              "4 classes, 3 event classes and 25 fps.")
+    assert result_like_tokens(design) == []
+    assert result_like_tokens("TabPFN won 2 repeats; 8 matches; 5 labelled shots.") == [
+        "2 repeats", "5 labelled shots", "8 matches",
+    ]
 
 
 def test_real_readme_has_no_result_numbers_outside_generated_regions() -> None:
