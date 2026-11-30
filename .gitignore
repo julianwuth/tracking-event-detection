@@ -47,3 +47,7 @@ tabpfn_cache/
 *.parquet
 *.npy
 *.npz
+
+# Smoke-test outputs of the experiment runner (throwaway)
+results/smoke/
+results/cache_smoke/
