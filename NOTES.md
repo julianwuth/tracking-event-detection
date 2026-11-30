@@ -65,9 +65,12 @@ Where PLAN.md was open, the simplest reading was taken:
    a "ball in play flag". `ball_owning_team` (a possession flag in the tracking
    feed that is operator-annotated) is *not* allowed as a feature: it would leak
    human event annotation into a "tracking only" model.
-7. **Learning curve draws:** each of the 10 repeats draws one held-out test
-   match and nested training subsets from the other six, identical for every
-   model. (The plan does not say which match is the test match per draw.)
+7. **Learning curve draws:** each of the 10 repeats holds out one test match
+   and draws nested training subsets from the other six, identical for every
+   model. (The plan does not say which match is the test match per draw.) Held-out
+   matches are balanced: repeats 0-6 hold out each match once, repeats 7-9 three
+   more distinct matches (changed after the P2 review found that a purely random
+   draw held out one match four times and another never).
 8. **TabPFN context:** capped at 3,000 training rows per fit (PLAN constraint
    for CPU); larger training sets are subsampled, stratified by class.
 
@@ -85,4 +88,8 @@ tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
 
 ## Package log
 
-(filled in as packages pass review)
+- **P2 evaluation harness, review 1: FAIL.** No leakage and all metrics verified
+  against scikit-learn / brute force, but the learning-curve cache was keyed
+  without a fingerprint of the table, so it could serve stale numbers after a
+  change to candidates or features. Sent back to a fresh builder (PLAN rule 4)
+  together with two low-severity input-validation fixes.
