@@ -141,8 +141,10 @@ tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
   frozen (two distinct passes lost in the co-timed merge, stale docstrings, two
   test gaps). **Caveats the README must carry** (reviewer's list): (a) recall
   against synchronised times is high partly by construction; the 95% target is
-  met only there (pass+shot 95.1%; shots alone 81.3%), not on any
-  detector-independent clock (67.8% at 0.5 s, 88.8% at 1.0 s); (b) labels use
+  met only there (pass+shot 95.1%; shots alone 81.3%), not on the raw event
+  clock (65.2% at 0.5 s, 88.2% at 1.0 s; the only detector-independent
+  numbers) nor on the per-half-offset clock (67.8% / 88.8%; see the correction
+  under "README content review" below); (b) labels use
   each match's own event times and player ids plus tracking, never as model
   inputs; (c) in the primary variant "other" events stay on the noisy clock,
   55.8% of them get no candidate and the class is very weak, so the primary
@@ -310,3 +312,34 @@ predictions. Low-severity polish sent back to the builder (one wrong footnote
 about the "other" clock, error bars hidden behind markers, caption counts) plus
 a new paired-difference figure, because 0-1 axes hide TabPFN-vs-XGBoost gaps of
 about 0.02. Figures are regenerated from the final result files at the end.
+
+## Run progress and the README content review
+
+- **Run:** stages 1-4 finished by 18:01 UTC (LOMO on the primary labels;
+  learning curves at 3 repeats, which is the plan's fallback level; LOMO on the
+  `rawclock` labels; uncapped TabPFN). The extension of both learning curves to
+  the plan's 10 repeats followed.
+- **Correction (my wording error, found by the README content review):** earlier
+  notes called the per-half-offset recall "detector-independent". It is not
+  strictly: the per-half offset is the constant that lines up most passes with
+  a candidate where the passer is at the ball, so it reads candidates. Only the
+  raw-clock recall is detector-independent. The effect is small (a held-out
+  check in `results/candidate_recall.json` shows per-half recall close to the
+  no-offset value), and the per-event synchronisation itself never reads
+  candidates; the offset only centres its +-3 s search window.
+- **P7 README, content review 1: FAIL** (non-numeric content; the generated
+  blocks, links, citation, licences and secret scan were all fine). Findings:
+  network prerequisites missed `*.hf.co`; the "detector-independent" wording
+  above; the generated headline named uncapped TabPFN as best on passes without
+  mentioning that XGBoost's interval overlaps, did not name the label variant,
+  and dropped the context cap from the data-efficiency sentence; the README
+  never said that on `rawclock` labels the rule baseline beats both learned
+  models; the per-half (not per-match) offset was missing from the deviations.
+  Sent back to a fresh builder (PLAN rule 4) with the reviewer's edit list.
+- **Observation worth keeping:** on the `rawclock` labels every model scores far
+  lower and the rule baseline is ahead of XGBoost and TabPFN. The learned
+  models' advantage depends on labels that sit on the kick.
+- **Housekeeping for the user:** the tabpfn library stores a copy of the API
+  token in `~/.cache/tabpfn/auth_token` inside the session container (outside
+  the repository, never committed). The plan already says to revoke the key
+  afterwards.
