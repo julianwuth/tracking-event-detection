@@ -28,6 +28,7 @@ Method (per period, nothing crosses a period boundary)
 
 All operations are vectorised numpy / scipy.ndimage per period, deterministic.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -96,7 +97,10 @@ def _min_player_dist(ball_xy: np.ndarray, player_xy: np.ndarray, chunk: int = 20
     out = np.full(ball_xy.shape[0], np.inf)
     for s in range(0, ball_xy.shape[0], chunk):
         pxy = player_xy[s : s + chunk].astype(np.float64)
-        d = np.hypot(pxy[..., 0] - ball_xy[s : s + chunk, None, 0], pxy[..., 1] - ball_xy[s : s + chunk, None, 1])
+        d = np.hypot(
+            pxy[..., 0] - ball_xy[s : s + chunk, None, 0],
+            pxy[..., 1] - ball_xy[s : s + chunk, None, 1],
+        )
         d = np.where(np.isfinite(d), d, np.inf)
         out[s : s + chunk] = d.min(axis=1) if d.shape[1] else np.inf
     return out
@@ -115,9 +119,16 @@ def _period_kinematics(ball: np.ndarray, cfg: CandidateConfig) -> dict[str, np.n
     if not valid.any():
         nan = np.full(n, np.nan)
         return {
-            "xy": np.full((n, 2), np.nan), "z": np.zeros(n), "v_before": np.full((n, 2), np.nan),
-            "v_after": np.full((n, 2), np.nan), "speed_before": nan, "speed_after": nan,
-            "dv": nan, "accel": nan, "dir_change_deg": nan, "ok": np.zeros(n, dtype=bool),
+            "xy": np.full((n, 2), np.nan),
+            "z": np.zeros(n),
+            "v_before": np.full((n, 2), np.nan),
+            "v_after": np.full((n, 2), np.nan),
+            "speed_before": nan,
+            "speed_after": nan,
+            "dv": nan,
+            "accel": nan,
+            "dir_change_deg": nan,
+            "ok": np.zeros(n, dtype=bool),
         }
     # 1. smoothing (centred moving average, edges padded with the nearest value); missing
     # ball positions are filled from the nearest valid frame and flagged via "ok"
@@ -143,9 +154,16 @@ def _period_kinematics(ball: np.ndarray, cfg: CandidateConfig) -> dict[str, np.n
     ok = minimum_filter1d(valid.astype(np.int8), size=2 * reach + 1, mode="nearest") > 0
     z = sm[:, 2] if sm.shape[1] > 2 else np.zeros(n)
     return {
-        "xy": xy, "z": np.where(np.isfinite(z), z, 0.0), "v_before": v_b, "v_after": v_a,
-        "speed_before": s_b, "speed_after": s_a, "dv": dv, "accel": dv / dt,
-        "dir_change_deg": ang, "ok": ok,
+        "xy": xy,
+        "z": np.where(np.isfinite(z), z, 0.0),
+        "v_before": v_b,
+        "v_after": v_a,
+        "speed_before": s_b,
+        "speed_after": s_a,
+        "dv": dv,
+        "accel": dv / dt,
+        "dir_change_deg": ang,
+        "ok": ok,
     }
 
 
@@ -162,8 +180,17 @@ def ball_kinematics(match: MatchData, config: CandidateConfig | None = None) -> 
     for s, e in _period_slices(fr["period_id"].to_numpy()):
         kin = _period_kinematics(ball[s:e], cfg)
         kin["x"], kin["y"] = kin["xy"][:, 0], kin["xy"][:, 1]
-        for key in ("x", "y", "z", "speed_before", "speed_after", "dv", "accel",
-                    "dir_change_deg", "ok"):
+        for key in (
+            "x",
+            "y",
+            "z",
+            "speed_before",
+            "speed_after",
+            "dv",
+            "accel",
+            "dir_change_deg",
+            "ok",
+        ):
             cols.setdefault(key, []).append(kin[key])
     out = pd.DataFrame({k: np.concatenate(v) for k, v in cols.items()}) if cols else pd.DataFrame()
     out.insert(0, "t", fr["t"].to_numpy())

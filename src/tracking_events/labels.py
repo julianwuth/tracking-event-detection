@@ -27,6 +27,7 @@ Overview
     Share of events with any candidate within the tolerance (not one-to-one), and
     share of events that receive their own candidate in the one-to-one matching.
 """
+
 from __future__ import annotations
 
 import logging

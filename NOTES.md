@@ -113,6 +113,14 @@ tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
   (a) `python -m tracking_events.data --matches X` without `--results-dir`
   overwrites the tracked summary with a partial table; (b) three half-time
   substitution events lie outside the frame range (harmless for scoring).
+- **P4 features, review 1: FAIL** on one correctness defect, no leakage. The
+  reviewer's own probes confirmed the +-2 s window (2,496 scramble checks, 0
+  mismatches), no reads of events / possession flag / identities, and exact
+  agreement of the key features with an independent recomputation. Defect: the
+  ball direction-change angle returned 180 deg instead of 0 when one velocity
+  chord was exactly zero (restart kicks). Sent back to a fresh builder (PLAN
+  rule 4), together with caps on non-physical speeds caused by the ball
+  "teleporting" at restarts (up to 456 m/s in the raw features).
 
 ## Findings from P1 that change the plan
 
