@@ -253,3 +253,31 @@ tests added), the dataset used for all experiments is:
 16,261 candidates. Labels, primary variant: 9,047 no_event / 5,713 pass / 138
 shot / 1,363 other. `rawclock`: 8,640 / 5,273 / 108 / 2,240. These post-review
 fixes are verified as part of the wave 3 review rather than a separate one.
+
+## P5 as built (review in progress while the run is going)
+
+- **Rule baseline** has one rule more than the plan names: shot (ball heading
+  to the attacked goal above a speed threshold, within a distance), **other**
+  (an opponent reaches the ball almost at once), pass (possession moves away
+  from the player), else no event. The five thresholds are chosen per training
+  set from a fixed 432-point grid by training macro F1, so the baseline is not a
+  straw man.
+- **XGBoost:** fixed grid of 4 configurations (depth 3 or 6; 300 trees at
+  learning rate 0.1 or 600 at 0.05), chosen by 3-fold stratified CV on the
+  training rows by macro F1 (not grouped by match, because the harness passes no
+  match ids; affects model selection only).
+- **TabPFN:** v3.5 weights (`tabpfn-v3.5-20260909`, tabpfn 10.3.0), CPU, library
+  defaults (8 estimators), fixed seed; `ignore_pretraining_limits=True` only
+  disables the library's size checks. Context capped at 3,000 rows by a
+  stratified subsample; `tabpfn_full` (no cap, ~13,900 rows, ~7 min per fold) on
+  the LOMO folds only. Consequence for the learning curve: beyond 3,000 training
+  rows (roughly 1.3 matches) TabPFN sees a 3,000-row subsample while XGBoost
+  sees everything; the figure marks this.
+- **Run time on this machine:** about 5 hours for everything (measured: one
+  LOMO fold takes 106 s for capped TabPFN, 414 s uncapped, 30-60 s for XGBoost
+  with CV). The run (`scripts/run_full.sh`, started 15:44 UTC) is ordered so
+  that LOMO plus learning curves with 3 repeats (the plan's fallback level)
+  exist after about 1.5 hours, then the `rawclock` variant, uncapped TabPFN,
+  and finally the learning curves are extended to the plan's 10 repeats. The
+  "too slow" risk signal (one 3,000-row fit over 10 minutes) is not triggered;
+  no GPU or local machine is needed.
