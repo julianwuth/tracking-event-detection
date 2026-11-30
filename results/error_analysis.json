@@ -1,0 +1,1130 @@
+{
+ "description": "Where XGBoost and TabPFN disagree, on the synced LOMO predictions (rows of the folds both models have). Groups: both_right, only_xgboost_right, only_tabpfn_right, both_wrong. feature_shift: (group mean - overall mean) / overall std per feature, top features by absolute value.",
+ "variant": "synced",
+ "available": true,
+ "folds": [
+  "J03WPY",
+  "J03WMX",
+  "J03WN1",
+  "J03WOH",
+  "J03WOY",
+  "J03WQQ",
+  "J03WR9"
+ ],
+ "n_rows": 16261,
+ "agreement_rate": 0.9522,
+ "accuracy": {
+  "xgboost": 0.853,
+  "tabpfn": 0.8569
+ },
+ "table_2x2": {
+  "both_right": 13582,
+  "only_xgboost_right": 289,
+  "only_tabpfn_right": 352,
+  "both_wrong": 2038
+ },
+ "table_2x2_by_true_class": {
+  "no_event": {
+   "both_right": 8251,
+   "only_xgboost_right": 108,
+   "only_tabpfn_right": 206,
+   "both_wrong": 482
+  },
+  "pass": {
+   "both_right": 5218,
+   "only_xgboost_right": 71,
+   "only_tabpfn_right": 89,
+   "both_wrong": 335
+  },
+  "shot": {
+   "both_right": 74,
+   "only_xgboost_right": 9,
+   "only_tabpfn_right": 20,
+   "both_wrong": 35
+  },
+  "other": {
+   "both_right": 39,
+   "only_xgboost_right": 101,
+   "only_tabpfn_right": 37,
+   "both_wrong": 1186
+  }
+ },
+ "top_disagreement_triples": [
+  {
+   "true": "no_event",
+   "xgboost": "other",
+   "tabpfn": "no_event",
+   "count": 132
+  },
+  {
+   "true": "other",
+   "xgboost": "other",
+   "tabpfn": "no_event",
+   "count": 90
+  },
+  {
+   "true": "no_event",
+   "xgboost": "pass",
+   "tabpfn": "no_event",
+   "count": 73
+  },
+  {
+   "true": "no_event",
+   "xgboost": "no_event",
+   "tabpfn": "pass",
+   "count": 70
+  },
+  {
+   "true": "pass",
+   "xgboost": "no_event",
+   "tabpfn": "pass",
+   "count": 64
+  },
+  {
+   "true": "pass",
+   "xgboost": "pass",
+   "tabpfn": "no_event",
+   "count": 58
+  },
+  {
+   "true": "no_event",
+   "xgboost": "no_event",
+   "tabpfn": "other",
+   "count": 35
+  },
+  {
+   "true": "other",
+   "xgboost": "no_event",
+   "tabpfn": "pass",
+   "count": 30
+  },
+  {
+   "true": "other",
+   "xgboost": "pass",
+   "tabpfn": "no_event",
+   "count": 30
+  },
+  {
+   "true": "other",
+   "xgboost": "no_event",
+   "tabpfn": "other",
+   "count": 27
+  },
+  {
+   "true": "pass",
+   "xgboost": "other",
+   "tabpfn": "no_event",
+   "count": 25
+  },
+  {
+   "true": "pass",
+   "xgboost": "other",
+   "tabpfn": "pass",
+   "count": 23
+  },
+  {
+   "true": "no_event",
+   "xgboost": "other",
+   "tabpfn": "pass",
+   "count": 16
+  },
+  {
+   "true": "pass",
+   "xgboost": "pass",
+   "tabpfn": "other",
+   "count": 12
+  },
+  {
+   "true": "shot",
+   "xgboost": "no_event",
+   "tabpfn": "shot",
+   "count": 11
+  }
+ ],
+ "feature_shift": {
+  "only_xgboost_right": [
+   {
+    "feature": "ball_z",
+    "group_mean": 0.9916,
+    "overall_mean": 0.3138,
+    "overall_std": 0.5763,
+    "std_diff": 1.176
+   },
+   {
+    "feature": "n_players_within_3m",
+    "group_mean": 2.2249,
+    "overall_mean": 1.433,
+    "overall_std": 0.7487,
+    "std_diff": 1.0577
+   },
+   {
+    "feature": "n_opponents_within_5m",
+    "group_mean": 1.4983,
+    "overall_mean": 0.7672,
+    "overall_std": 0.8289,
+    "std_diff": 0.882
+   },
+   {
+    "feature": "nearest_opponent_dist",
+    "group_mean": 2.1511,
+    "overall_mean": 5.9307,
+    "overall_std": 5.3468,
+    "std_diff": -0.7069
+   },
+   {
+    "feature": "ball_z_max_after_2s",
+    "group_mean": 3.0808,
+    "overall_mean": 1.4042,
+    "overall_std": 2.4321,
+    "std_diff": 0.6894
+   },
+   {
+    "feature": "same_team_nearest_1s",
+    "group_mean": 0.5017,
+    "overall_mean": 0.7822,
+    "overall_std": 0.4128,
+    "std_diff": -0.6794
+   },
+   {
+    "feature": "same_player_nearest_1s",
+    "group_mean": 0.1419,
+    "overall_mean": 0.4711,
+    "overall_std": 0.4992,
+    "std_diff": -0.6595
+   },
+   {
+    "feature": "next_other_touch_time_s",
+    "group_mean": 0.9156,
+    "overall_mean": 1.5067,
+    "overall_std": 0.9164,
+    "std_diff": -0.645
+   }
+  ],
+  "only_tabpfn_right": [
+   {
+    "feature": "n_players_within_3m",
+    "group_mean": 2.0767,
+    "overall_mean": 1.433,
+    "overall_std": 0.7487,
+    "std_diff": 0.8597
+   },
+   {
+    "feature": "ball_z",
+    "group_mean": 0.8076,
+    "overall_mean": 0.3138,
+    "overall_std": 0.5763,
+    "std_diff": 0.8568
+   },
+   {
+    "feature": "n_opponents_within_5m",
+    "group_mean": 1.4091,
+    "overall_mean": 0.7672,
+    "overall_std": 0.8289,
+    "std_diff": 0.7744
+   },
+   {
+    "feature": "same_team_nearest_1s",
+    "group_mean": 0.4943,
+    "overall_mean": 0.7822,
+    "overall_std": 0.4128,
+    "std_diff": -0.6974
+   },
+   {
+    "feature": "next_other_touch_opponent",
+    "group_mean": 0.6335,
+    "overall_mean": 0.3245,
+    "overall_std": 0.4682,
+    "std_diff": 0.66
+   },
+   {
+    "feature": "same_player_nearest_1s",
+    "group_mean": 0.1562,
+    "overall_mean": 0.4711,
+    "overall_std": 0.4992,
+    "std_diff": -0.6307
+   },
+   {
+    "feature": "next_other_touch_time_s",
+    "group_mean": 0.932,
+    "overall_mean": 1.5067,
+    "overall_std": 0.9164,
+    "std_diff": -0.6271
+   },
+   {
+    "feature": "same_team_nearest_2s",
+    "group_mean": 0.4489,
+    "overall_mean": 0.725,
+    "overall_std": 0.4465,
+    "std_diff": -0.6186
+   }
+  ]
+ },
+ "examples": {
+  "both_right": [
+   {
+    "match_id": "J03WPY",
+    "period_id": 1,
+    "frame_idx": 15347,
+    "t": 613.88,
+    "true": "no_event",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.9523,
+     0.0056,
+     0.0,
+     0.0421
+    ],
+    "tabpfn_proba": [
+     0.9488,
+     0.0146,
+     0.0,
+     0.0365
+    ]
+   },
+   {
+    "match_id": "J03WPY",
+    "period_id": 1,
+    "frame_idx": 35095,
+    "t": 1403.8,
+    "true": "no_event",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.9426,
+     0.0367,
+     0.0,
+     0.0207
+    ],
+    "tabpfn_proba": [
+     0.8837,
+     0.0094,
+     0.0,
+     0.1068
+    ]
+   },
+   {
+    "match_id": "J03WPY",
+    "period_id": 1,
+    "frame_idx": 62680,
+    "t": 2507.2,
+    "true": "no_event",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.9201,
+     0.0477,
+     0.0,
+     0.0321
+    ],
+    "tabpfn_proba": [
+     0.8846,
+     0.0266,
+     0.0001,
+     0.0887
+    ]
+   },
+   {
+    "match_id": "J03WMX",
+    "period_id": 1,
+    "frame_idx": 19054,
+    "t": 762.16,
+    "true": "pass",
+    "xgboost_pred": "pass",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.0435,
+     0.9538,
+     0.0001,
+     0.0026
+    ],
+    "tabpfn_proba": [
+     0.0323,
+     0.9618,
+     0.0002,
+     0.0057
+    ]
+   },
+   {
+    "match_id": "J03WMX",
+    "period_id": 2,
+    "frame_idx": 90284,
+    "t": 783.04,
+    "true": "no_event",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.9954,
+     0.0026,
+     0.0,
+     0.0019
+    ],
+    "tabpfn_proba": [
+     0.9869,
+     0.0076,
+     0.0003,
+     0.0053
+    ]
+   },
+   {
+    "match_id": "J03WMX",
+    "period_id": 2,
+    "frame_idx": 131014,
+    "t": 2412.24,
+    "true": "pass",
+    "xgboost_pred": "pass",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.0176,
+     0.982,
+     0.0,
+     0.0004
+    ],
+    "tabpfn_proba": [
+     0.0262,
+     0.9707,
+     0.0004,
+     0.0027
+    ]
+   },
+   {
+    "match_id": "J03WOH",
+    "period_id": 2,
+    "frame_idx": 71236,
+    "t": 72.48,
+    "true": "no_event",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.7812,
+     0.0443,
+     0.0,
+     0.1745
+    ],
+    "tabpfn_proba": [
+     0.8251,
+     0.0481,
+     0.0005,
+     0.1263
+    ]
+   },
+   {
+    "match_id": "J03WOY",
+    "period_id": 2,
+    "frame_idx": 75540,
+    "t": 257.16,
+    "true": "no_event",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.9567,
+     0.0108,
+     0.0,
+     0.0325
+    ],
+    "tabpfn_proba": [
+     0.9617,
+     0.0151,
+     0.0001,
+     0.0231
+    ]
+   },
+   {
+    "match_id": "J03WQQ",
+    "period_id": 2,
+    "frame_idx": 96053,
+    "t": 1073.96,
+    "true": "pass",
+    "xgboost_pred": "pass",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.008,
+     0.9903,
+     0.0,
+     0.0017
+    ],
+    "tabpfn_proba": [
+     0.0373,
+     0.9618,
+     0.0002,
+     0.0007
+    ]
+   },
+   {
+    "match_id": "J03WQQ",
+    "period_id": 2,
+    "frame_idx": 137312,
+    "t": 2724.32,
+    "true": "no_event",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.6708,
+     0.1923,
+     0.0,
+     0.1369
+    ],
+    "tabpfn_proba": [
+     0.5486,
+     0.172,
+     0.0008,
+     0.2786
+    ]
+   }
+  ],
+  "only_xgboost_right": [
+   {
+    "match_id": "J03WPY",
+    "period_id": 1,
+    "frame_idx": 608,
+    "t": 24.32,
+    "true": "other",
+    "xgboost_pred": "other",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.4625,
+     0.0148,
+     0.0,
+     0.5226
+    ],
+    "tabpfn_proba": [
+     0.4963,
+     0.0893,
+     0.002,
+     0.4124
+    ]
+   },
+   {
+    "match_id": "J03WPY",
+    "period_id": 1,
+    "frame_idx": 24157,
+    "t": 966.28,
+    "true": "other",
+    "xgboost_pred": "other",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.3047,
+     0.2898,
+     0.0,
+     0.4056
+    ],
+    "tabpfn_proba": [
+     0.491,
+     0.0507,
+     0.0014,
+     0.4569
+    ]
+   },
+   {
+    "match_id": "J03WMX",
+    "period_id": 2,
+    "frame_idx": 99092,
+    "t": 1135.36,
+    "true": "other",
+    "xgboost_pred": "other",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.3852,
+     0.0066,
+     0.0001,
+     0.6081
+    ],
+    "tabpfn_proba": [
+     0.5811,
+     0.048,
+     0.0051,
+     0.3659
+    ]
+   },
+   {
+    "match_id": "J03WN1",
+    "period_id": 2,
+    "frame_idx": 96742,
+    "t": 1098.16,
+    "true": "pass",
+    "xgboost_pred": "pass",
+    "tabpfn_pred": "shot",
+    "xgboost_proba": [
+     0.302,
+     0.5052,
+     0.0804,
+     0.1124
+    ],
+    "tabpfn_proba": [
+     0.2441,
+     0.3034,
+     0.3207,
+     0.1317
+    ]
+   },
+   {
+    "match_id": "J03WOH",
+    "period_id": 2,
+    "frame_idx": 88843,
+    "t": 776.76,
+    "true": "no_event",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.5476,
+     0.3493,
+     0.0,
+     0.1031
+    ],
+    "tabpfn_proba": [
+     0.3714,
+     0.4561,
+     0.0006,
+     0.1719
+    ]
+   },
+   {
+    "match_id": "J03WOY",
+    "period_id": 1,
+    "frame_idx": 67684,
+    "t": 2707.36,
+    "true": "shot",
+    "xgboost_pred": "shot",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.1414,
+     0.2343,
+     0.6107,
+     0.0136
+    ],
+    "tabpfn_proba": [
+     0.4047,
+     0.0912,
+     0.4034,
+     0.1008
+    ]
+   },
+   {
+    "match_id": "J03WQQ",
+    "period_id": 1,
+    "frame_idx": 41027,
+    "t": 1641.08,
+    "true": "pass",
+    "xgboost_pred": "pass",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.2887,
+     0.5775,
+     0.0,
+     0.1338
+    ],
+    "tabpfn_proba": [
+     0.5388,
+     0.1731,
+     0.0045,
+     0.2836
+    ]
+   },
+   {
+    "match_id": "J03WQQ",
+    "period_id": 1,
+    "frame_idx": 68752,
+    "t": 2750.08,
+    "true": "other",
+    "xgboost_pred": "other",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.1008,
+     0.3039,
+     0.002,
+     0.5932
+    ],
+    "tabpfn_proba": [
+     0.4102,
+     0.0504,
+     0.2831,
+     0.2563
+    ]
+   },
+   {
+    "match_id": "J03WR9",
+    "period_id": 1,
+    "frame_idx": 14136,
+    "t": 565.44,
+    "true": "no_event",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.4357,
+     0.129,
+     0.0,
+     0.4353
+    ],
+    "tabpfn_proba": [
+     0.2468,
+     0.6033,
+     0.0014,
+     0.1485
+    ]
+   },
+   {
+    "match_id": "J03WR9",
+    "period_id": 1,
+    "frame_idx": 53894,
+    "t": 2155.76,
+    "true": "other",
+    "xgboost_pred": "other",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.4438,
+     0.0285,
+     0.0109,
+     0.5168
+    ],
+    "tabpfn_proba": [
+     0.4264,
+     0.2141,
+     0.106,
+     0.2535
+    ]
+   }
+  ],
+  "only_tabpfn_right": [
+   {
+    "match_id": "J03WPY",
+    "period_id": 1,
+    "frame_idx": 5051,
+    "t": 202.04,
+    "true": "pass",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.5962,
+     0.3876,
+     0.0001,
+     0.0161
+    ],
+    "tabpfn_proba": [
+     0.1767,
+     0.719,
+     0.0139,
+     0.0905
+    ]
+   },
+   {
+    "match_id": "J03WPY",
+    "period_id": 1,
+    "frame_idx": 6894,
+    "t": 275.76,
+    "true": "no_event",
+    "xgboost_pred": "pass",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.4634,
+     0.4915,
+     0.0014,
+     0.0438
+    ],
+    "tabpfn_proba": [
+     0.4593,
+     0.2778,
+     0.008,
+     0.255
+    ]
+   },
+   {
+    "match_id": "J03WPY",
+    "period_id": 1,
+    "frame_idx": 29937,
+    "t": 1197.48,
+    "true": "no_event",
+    "xgboost_pred": "pass",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.033,
+     0.9632,
+     0.0,
+     0.0038
+    ],
+    "tabpfn_proba": [
+     0.4427,
+     0.3318,
+     0.0078,
+     0.2178
+    ]
+   },
+   {
+    "match_id": "J03WPY",
+    "period_id": 2,
+    "frame_idx": 109790,
+    "t": 1626.36,
+    "true": "no_event",
+    "xgboost_pred": "other",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.2698,
+     0.0149,
+     0.0001,
+     0.7152
+    ],
+    "tabpfn_proba": [
+     0.5255,
+     0.0381,
+     0.0011,
+     0.4353
+    ]
+   },
+   {
+    "match_id": "J03WN1",
+    "period_id": 1,
+    "frame_idx": 42788,
+    "t": 1711.52,
+    "true": "other",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "other",
+    "xgboost_proba": [
+     0.538,
+     0.0967,
+     0.0032,
+     0.362
+    ],
+    "tabpfn_proba": [
+     0.3643,
+     0.2216,
+     0.0174,
+     0.3966
+    ]
+   },
+   {
+    "match_id": "J03WN1",
+    "period_id": 1,
+    "frame_idx": 68916,
+    "t": 2756.64,
+    "true": "no_event",
+    "xgboost_pred": "pass",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.3462,
+     0.6043,
+     0.0001,
+     0.0494
+    ],
+    "tabpfn_proba": [
+     0.9059,
+     0.0665,
+     0.0002,
+     0.0274
+    ]
+   },
+   {
+    "match_id": "J03WN1",
+    "period_id": 2,
+    "frame_idx": 127274,
+    "t": 2319.44,
+    "true": "no_event",
+    "xgboost_pred": "other",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.4655,
+     0.0262,
+     0.0002,
+     0.5082
+    ],
+    "tabpfn_proba": [
+     0.7322,
+     0.0304,
+     0.0004,
+     0.237
+    ]
+   },
+   {
+    "match_id": "J03WOH",
+    "period_id": 1,
+    "frame_idx": 20848,
+    "t": 833.92,
+    "true": "pass",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.6808,
+     0.214,
+     0.0,
+     0.1051
+    ],
+    "tabpfn_proba": [
+     0.3845,
+     0.4433,
+     0.0012,
+     0.171
+    ]
+   },
+   {
+    "match_id": "J03WOY",
+    "period_id": 1,
+    "frame_idx": 31403,
+    "t": 1256.12,
+    "true": "pass",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.4756,
+     0.4658,
+     0.0,
+     0.0585
+    ],
+    "tabpfn_proba": [
+     0.1965,
+     0.6697,
+     0.0016,
+     0.1322
+    ]
+   },
+   {
+    "match_id": "J03WOY",
+    "period_id": 1,
+    "frame_idx": 42489,
+    "t": 1699.56,
+    "true": "no_event",
+    "xgboost_pred": "other",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.4247,
+     0.0067,
+     0.0,
+     0.5686
+    ],
+    "tabpfn_proba": [
+     0.6479,
+     0.0217,
+     0.0005,
+     0.3299
+    ]
+   }
+  ],
+  "both_wrong": [
+   {
+    "match_id": "J03WPY",
+    "period_id": 2,
+    "frame_idx": 131685,
+    "t": 2502.16,
+    "true": "other",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.9205,
+     0.0042,
+     0.0005,
+     0.0748
+    ],
+    "tabpfn_proba": [
+     0.6219,
+     0.047,
+     0.0028,
+     0.3283
+    ]
+   },
+   {
+    "match_id": "J03WN1",
+    "period_id": 1,
+    "frame_idx": 48030,
+    "t": 1921.2,
+    "true": "other",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.6336,
+     0.1053,
+     0.0,
+     0.2611
+    ],
+    "tabpfn_proba": [
+     0.6261,
+     0.0546,
+     0.0002,
+     0.319
+    ]
+   },
+   {
+    "match_id": "J03WOH",
+    "period_id": 2,
+    "frame_idx": 82967,
+    "t": 541.72,
+    "true": "other",
+    "xgboost_pred": "pass",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.1927,
+     0.6156,
+     0.0003,
+     0.1915
+    ],
+    "tabpfn_proba": [
+     0.3121,
+     0.461,
+     0.0029,
+     0.224
+    ]
+   },
+   {
+    "match_id": "J03WOY",
+    "period_id": 1,
+    "frame_idx": 20533,
+    "t": 821.32,
+    "true": "pass",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.9068,
+     0.0112,
+     0.0,
+     0.082
+    ],
+    "tabpfn_proba": [
+     0.7892,
+     0.0703,
+     0.0003,
+     0.1403
+    ]
+   },
+   {
+    "match_id": "J03WOY",
+    "period_id": 1,
+    "frame_idx": 57104,
+    "t": 2284.16,
+    "true": "no_event",
+    "xgboost_pred": "other",
+    "tabpfn_pred": "other",
+    "xgboost_proba": [
+     0.3903,
+     0.1425,
+     0.0,
+     0.4671
+    ],
+    "tabpfn_proba": [
+     0.4071,
+     0.137,
+     0.0027,
+     0.4531
+    ]
+   },
+   {
+    "match_id": "J03WOY",
+    "period_id": 1,
+    "frame_idx": 65022,
+    "t": 2600.88,
+    "true": "other",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.7741,
+     0.0111,
+     0.0,
+     0.2148
+    ],
+    "tabpfn_proba": [
+     0.8631,
+     0.0202,
+     0.0001,
+     0.1166
+    ]
+   },
+   {
+    "match_id": "J03WOY",
+    "period_id": 2,
+    "frame_idx": 79338,
+    "t": 409.08,
+    "true": "pass",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.5925,
+     0.0985,
+     0.0,
+     0.309
+    ],
+    "tabpfn_proba": [
+     0.417,
+     0.2423,
+     0.0013,
+     0.3394
+    ]
+   },
+   {
+    "match_id": "J03WQQ",
+    "period_id": 2,
+    "frame_idx": 93775,
+    "t": 982.84,
+    "true": "no_event",
+    "xgboost_pred": "shot",
+    "tabpfn_pred": "pass",
+    "xgboost_proba": [
+     0.3044,
+     0.1582,
+     0.5349,
+     0.0026
+    ],
+    "tabpfn_proba": [
+     0.084,
+     0.6004,
+     0.3028,
+     0.0128
+    ]
+   },
+   {
+    "match_id": "J03WQQ",
+    "period_id": 2,
+    "frame_idx": 128904,
+    "t": 2388.0,
+    "true": "other",
+    "xgboost_pred": "no_event",
+    "tabpfn_pred": "no_event",
+    "xgboost_proba": [
+     0.9518,
+     0.0037,
+     0.0,
+     0.0444
+    ],
+    "tabpfn_proba": [
+     0.8887,
+     0.0103,
+     0.0001,
+     0.1009
+    ]
+   },
+   {
+    "match_id": "J03WR9",
+    "period_id": 2,
+    "frame_idx": 70498,
+    "t": 85.76,
+    "true": "no_event",
+    "xgboost_pred": "shot",
+    "tabpfn_pred": "shot",
+    "xgboost_proba": [
+     0.1185,
+     0.0087,
+     0.8709,
+     0.002
+    ],
+    "tabpfn_proba": [
+     0.2119,
+     0.0293,
+     0.7197,
+     0.0391
+    ]
+   }
+  ]
+ },
+ "proba_columns": [
+  "no_event",
+  "pass",
+  "shot",
+  "other"
+ ],
+ "missing": [
+  "lomo/synced/tabpfn_full: no fold cached",
+  "lomo/rawclock/rules: no fold cached",
+  "lomo/rawclock/xgboost: no fold cached",
+  "lomo/rawclock/tabpfn: no fold cached",
+  "curve_rows/synced/rules: 50 of 50 points missing",
+  "curve_rows/synced/xgboost: 50 of 50 points missing",
+  "curve_rows/synced/tabpfn: 50 of 50 points missing",
+  "curve_matches/synced/rules: 60 of 60 points missing",
+  "curve_matches/synced/xgboost: 60 of 60 points missing",
+  "curve_matches/synced/tabpfn: 60 of 60 points missing"
+ ]
+}
