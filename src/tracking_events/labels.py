@@ -166,6 +166,47 @@ def _best_offset(counts: np.ndarray, grid: np.ndarray) -> float:
     return float(tied[order[0]])
 
 
+def _offset_counts(
+    candidates: pd.DataFrame,
+    ev: pd.DataFrame,
+    grid: np.ndarray,
+    tolerance_s: float,
+    match: MatchData | None,
+    player_dist_m: float,
+) -> np.ndarray:
+    """Hits per grid offset for the events of ONE period (see ``estimate_time_offsets``)."""
+    t_col = "t_raw" if "t_raw" in ev.columns else "t"
+    et = ev[t_col].to_numpy(dtype=np.float64)
+    order = np.argsort(candidates["t"].to_numpy(dtype=np.float64), kind="mergesort")
+    ct = candidates["t"].to_numpy(dtype=np.float64)[order]
+    if match is None:
+        return _hit_counts_by_offset(ct, et, grid, tolerance_s)
+    counts = np.zeros(grid.size, dtype=np.int64)
+    if ct.size == 0:
+        return counts
+    cf = candidates["frame_idx"].to_numpy(dtype=np.int64)[order]
+    ball = match.frames[["ball_x", "ball_y"]].to_numpy(dtype=np.float64)
+    col = {pid: i for i, pid in enumerate(match.player_ids)}
+    players = ev["player_id"].to_numpy() if "player_id" in ev.columns else [None] * len(ev)
+    lo = np.searchsorted(ct, et + grid.min() - tolerance_s - _EPS_T, side="left")
+    hi = np.searchsorted(ct, et + grid.max() + tolerance_s + _EPS_T, side="right")
+    for i in range(et.size):
+        if hi[i] <= lo[i]:
+            continue
+        times = ct[lo[i] : hi[i]]
+        pc = col.get(players[i]) if isinstance(players[i], str) else None
+        if pc is not None:
+            f = cf[lo[i] : hi[i]]
+            pxy = match.player_xy[f, pc].astype(np.float64)
+            d = np.hypot(pxy[:, 0] - ball[f, 0], pxy[:, 1] - ball[f, 1])
+            times = times[np.nan_to_num(d, nan=np.inf) <= player_dist_m]
+            if times.size == 0:
+                continue
+        shifted = et[i] + grid
+        counts += (np.abs(times[None, :] - shifted[:, None]) <= tolerance_s + _EPS_T).any(axis=1)
+    return counts
+
+
 def estimate_time_offsets(
     candidates: pd.DataFrame,
     events: pd.DataFrame,
@@ -173,6 +214,8 @@ def estimate_time_offsets(
     grid: np.ndarray | None = None,
     per_period: bool = True,
     event_class: str = "pass",
+    match: MatchData | None = None,
+    player_dist_m: float = 2.0,
 ) -> dict[int, float]:
     """Constant offset (seconds) per period to ADD to event t so events line up with tracking.
 
@@ -182,21 +225,25 @@ def estimate_time_offsets(
     by the number of ``event_class`` events with a candidate within ``tolerance_s``; the best
     offset wins, ties go towards 0. With ``per_period=False`` one offset is fitted to the
     whole match and returned for every period. Periods without such events get 0.0.
+
+    With ``match`` given (recommended), a candidate only counts for an event if the event's
+    own player is within ``player_dist_m`` of the ball at the candidate frame (events whose
+    player is not tracked count any candidate). Without it, a pass event shifted onto the
+    reception of the same pass also counts, which biases the offset towards positive values.
     """
     grid = OFFSET_GRID_S if grid is None else np.asarray(grid, dtype=np.float64)
     ev = _class_events(events, event_class)
-    t_col = "t_raw" if "t_raw" in ev.columns else "t"
     periods = sorted(
         {int(p) for p in candidates["period_id"].unique()} | {int(p) for p in ev["period_id"]}
     )
     total = np.zeros(grid.size, dtype=np.int64)
     out: dict[int, float] = {}
     for p in periods:
-        ct = candidates.loc[candidates["period_id"] == p, "t"].to_numpy(dtype=np.float64)
-        et = ev.loc[ev["period_id"] == p, t_col].to_numpy(dtype=np.float64)
-        counts = _hit_counts_by_offset(ct, et, grid, tolerance_s)
+        cp = candidates[candidates["period_id"] == p]
+        ep = ev[ev["period_id"] == p]
+        counts = _offset_counts(cp, ep, grid, tolerance_s, match, player_dist_m)
         total += counts
-        out[p] = _best_offset(counts, grid) if et.size else 0.0
+        out[p] = _best_offset(counts, grid) if len(ep) and counts.max() > 0 else 0.0
     if not per_period:
         o = _best_offset(total, grid) if total.max() > 0 else 0.0
         out = {p: o for p in periods}
@@ -210,29 +257,33 @@ def offset_profile(
     chunk_s: float = 900.0,
     grid: np.ndarray | None = None,
     event_class: str = "pass",
+    match: MatchData | None = None,
+    player_dist_m: float = 2.0,
 ) -> pd.DataFrame:
     """Best offset per period and per ``chunk_s`` block of the period (stability check).
 
-    Returns columns period_id, chunk (0, 1, ...), t_start, n_events, best_offset_s.
+    Same scoring as ``estimate_time_offsets``. Returns columns period_id, chunk (0, 1, ...),
+    t_start, n_events, best_offset_s, n_hits (at the best offset).
     """
     grid = OFFSET_GRID_S if grid is None else np.asarray(grid, dtype=np.float64)
     ev = _class_events(events, event_class)
     t_col = "t_raw" if "t_raw" in ev.columns else "t"
     rows = []
     for p in sorted(int(x) for x in ev["period_id"].unique()):
-        ct = candidates.loc[candidates["period_id"] == p, "t"].to_numpy(dtype=np.float64)
-        et = ev.loc[ev["period_id"] == p, t_col].to_numpy(dtype=np.float64)
-        chunk = np.floor(np.maximum(et, 0.0) / chunk_s).astype(int)
+        cp = candidates[candidates["period_id"] == p]
+        ep = ev[ev["period_id"] == p]
+        chunk = np.floor(np.maximum(ep[t_col].to_numpy(dtype=np.float64), 0.0) / chunk_s)
         for c in np.unique(chunk):
-            sel = et[chunk == c]
-            counts = _hit_counts_by_offset(ct, sel, grid, tolerance_s)
+            sel = ep[chunk == c]
+            counts = _offset_counts(cp, sel, grid, tolerance_s, match, player_dist_m)
             rows.append(
                 {
                     "period_id": p,
                     "chunk": int(c),
                     "t_start": float(c * chunk_s),
-                    "n_events": int(sel.size),
+                    "n_events": len(sel),
                     "best_offset_s": _best_offset(counts, grid),
+                    "n_hits": int(counts.max()),
                 }
             )
     return pd.DataFrame(rows)
