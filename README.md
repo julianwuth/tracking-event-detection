@@ -6,13 +6,13 @@ The answer below comes from 7 open Bundesliga and 2. Bundesliga matches (25 fps 
 
 <!-- BEGIN GENERATED: headline -->
 
-*Result files generated 2026-11-30T16:29:15+00:00. Still missing: 7 item(s) of the planned run; see the notes under each table.*
+*Result files generated 2026-11-30T17:03:01+00:00. Still missing: 4 item(s) of the planned run; see the notes under each table.*
 
 - **Passes are detected well.** End to end, the two highest-scoring models, TabPFN (3,000-row context) and XGBoost, find labelled passes within 0.5 s with F1 0.88 [0.87, 0.89] and 0.88 [0.87, 0.89] (leave-one-match-out, bootstrap 95% intervals in brackets; the paired interval of their difference contains 0); candidate-level pass F1 0.90 [0.89, 0.91] and 0.90 [0.89, 0.91]; the rule baseline reaches 0.78.
 - **Shots are uncertain:** only 171 labelled shots in 7 matches; end-to-end shot F1 (with wide intervals) is 0.66 [0.60, 0.72] for TabPFN (3,000-row context) and 0.61 [0.55, 0.67] for XGBoost; the intervals overlap, so the shot ranking is not settled.
 - **"Other" on-ball events (duels, tackles, clearances) are weak:** the best end-to-end F1 is 0.24, from the rule baseline, and the rule baseline beats both learned models on this class (they reach 0.09 and 0.05). This class keeps the noisy event clock, so it pulls every macro F1 down.
 - **Full training size:** TabPFN (3,000-row context) and XGBoost are statistically indistinguishable on the 7 held-out matches both have: the paired 95% interval of TabPFN minus XGBoost contains 0 for every metric (end-to-end pass F1 +0.002 [-0.003, +0.006]; candidate-level macro F1 -0.003 [-0.025, +0.022]). TabPFN without the context cap: not yet run.
-- **Data efficiency (learning curve, one held-out match per repeat, the same for every model; repeats won by TabPFN in brackets):** By training rows (3 of 10 planned repeats), TabPFN reaches 95% of its own best mean macro F1 at 3,000 rows and XGBoost at 3,000 rows. Mean macro F1 of TabPFN vs XGBoost: above at 100 rows (3/3) and 300 rows (3/3); below at 1,000 rows (1/3), 3,000 rows (1/3) and all rows (0/3). Mean pass F1 of TabPFN vs XGBoost: above at 100 rows (3/3), 300 rows (3/3), 1,000 rows (3/3) and 3,000 rows (3/3); level at all rows (1/3). By training matches (0 of 10 planned repeats): not yet available for both TabPFN and XGBoost.
+- **Data efficiency (learning curve, one held-out match per repeat, the same for every model; repeats won by TabPFN in brackets):** By training rows (3 of 10 planned repeats), TabPFN reaches 95% of its own best mean macro F1 at 3,000 rows and XGBoost at 3,000 rows. Mean macro F1 of TabPFN vs XGBoost: above at 100 rows (3/3) and 300 rows (3/3); below at 1,000 rows (1/3), 3,000 rows (1/3) and all rows (0/3). Mean pass F1 of TabPFN vs XGBoost: above at 100 rows (3/3), 300 rows (3/3), 1,000 rows (3/3) and 3,000 rows (3/3); level at all rows (1/3). By training matches (3 of 10 planned repeats), TabPFN reaches 95% of its own best mean macro F1 at 3 matches and XGBoost at 2 matches. Mean macro F1 of TabPFN vs XGBoost: above at 1 match (3/3); below at 2 matches (0/3), 3 matches (0/3), 4 matches (0/3), 5 matches (1/3) and 6 matches (0/3). Mean pass F1 of TabPFN vs XGBoost: above at 1 match (3/3), 2 matches (3/3), 3 matches (2/3), 4 matches (1/3) and 5 matches (1/3); level at 6 matches (1/3).
 
 <!-- END GENERATED: headline -->
 
@@ -220,7 +220,18 @@ Paired differences on the same held-out matches (`synced` labels); the bootstrap
 
 *Beyond 3,000 training rows TabPFN is fitted on a class-stratified 3,000-row subsample, while XGBoost and the rules see every row.*
 
-**By training matches:** not yet run (0 of 10 planned repeats complete for every model; Rules: not yet run; XGBoost: not yet run; TabPFN: not yet run).
+**By training matches** (3 of 10 planned repeats, the repeats complete for every model shown; candidate level, `synced` labels; mean ± std over repeats):
+
+| Training size | Rules macro F1 | XGBoost macro F1 | TabPFN macro F1 | TabPFN minus XGBoost (macro) | TabPFN wins | Rules pass F1 | XGBoost pass F1 | TabPFN pass F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 match (2,203 rows) | 0.587 ± 0.028 | 0.607 ± 0.061 | 0.614 ± 0.057 | +0.007 ± 0.006 | 3 of 3 | 0.790 ± 0.027 | 0.896 ± 0.023 | 0.910 ± 0.014 |
+| 2 matches (4,359 rows) | 0.588 ± 0.009 | 0.656 ± 0.017 | 0.616 ± 0.036 | -0.040 ± 0.035 | 0 of 3 | 0.789 ± 0.027 | 0.902 ± 0.020 | 0.909 ± 0.018 |
+| 3 matches (6,852 rows) | 0.587 ± 0.005 | 0.642 ± 0.023 | 0.633 ± 0.022 | -0.009 ± 0.002 | 0 of 3 | 0.790 ± 0.029 | 0.909 ± 0.016 | 0.915 ± 0.007 |
+| 4 matches (9,261 rows) | 0.586 ± 0.006 | 0.649 ± 0.015 | 0.635 ± 0.027 | -0.014 ± 0.014 | 0 of 3 | 0.788 ± 0.028 | 0.909 ± 0.015 | 0.911 ± 0.007 |
+| 5 matches (11,698 rows) | 0.588 ± 0.009 | 0.661 ± 0.020 | 0.649 ± 0.024 | -0.012 ± 0.018 | 1 of 3 | 0.789 ± 0.027 | 0.910 ± 0.017 | 0.913 ± 0.006 |
+| 6 matches (13,965 rows) | 0.589 ± 0.008 | 0.659 ± 0.024 | 0.642 ± 0.011 | -0.017 ± 0.013 | 0 of 3 | 0.790 ± 0.029 | 0.915 ± 0.012 | 0.915 ± 0.010 |
+
+*Repeats used: 0, 1, 2 (macro F1 from the file's `summary` / `paired_tabpfn_minus_xgboost` entries, which cover exactly these repeats; pass F1 computed from the per-repeat `rows`); partial: 3 of 10 planned repeats.*
 
 <!-- END GENERATED: learning_curve_table -->
 
@@ -314,11 +325,11 @@ Measured wall time per stage of `scripts/run_full.sh` on this machine (summed ov
 | --- | ---: | ---: | --- |
 | `lomo` | 25 min | 1 | 2026-11-30T16:08:21+00:00 |
 | `curve_rows` | 21 min | 1 | 2026-11-30T16:29:13+00:00 |
-| `curve_matches` | not yet run |  |  |
+| `curve_matches` | 34 min | 1 | 2026-11-30T17:02:58+00:00 |
 | `rawclock` | not yet run |  |  |
 | `tabpfn_full` | not yet run |  |  |
 
-*Total so far: 45 min. Results generated 2026-11-30T16:29:15+00:00.*
+*Total so far: 79 min. Results generated 2026-11-30T17:03:01+00:00.*
 
 <!-- END GENERATED: setup_table -->
 
