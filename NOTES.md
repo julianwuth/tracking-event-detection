@@ -149,3 +149,54 @@ tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
 5. **kloppy assigns late-entered events to the wrong period** (13-41 events per
    match with t far outside the period). The data layer re-derives the period
    from the wall clock. Not in the plan; without it those events cannot match.
+
+## Findings from P3 and the label-clock decision (largest deviation from the plan)
+
+**Finding.** The candidate detector (ball impulse + player within 2 m) finds
+about 99% of real kicks, but the event feed's timestamps scatter by roughly
++-1 s around the kick they describe (set pieces are logged before the ball is
+played, e.g. corners a median 1.5 s early). Against the event clock, after a
+per-half offset, only 67.8% of passes and shots have a candidate within 0.5 s
+and 88.8% within 1.0 s (`results/candidate_recall.md`). The plan's 95% target
+is missed at both tolerances, and loosening thresholds (the plan's fallback for
+low recall) does not help because the detector is saturated; it only adds
+candidates that catch noisy timestamps by chance.
+
+**Risk signals and fallbacks used.**
+- "Candidate recall far below 95%": thresholds loosened moderately (acceleration
+  threshold 15 -> 10 m/s^2); about 2,300 candidates per match.
+- "Event timestamps drift" (matching rate 66.4% < 80% at 0.5 s): offset
+  estimated per half rather than per match (halves of the same match differ by
+  up to 1.6 s), and tolerance widened to 1 s. This is kept as the **`rawclock`**
+  label variant.
+
+**Deviation.** The plan's fallback alone leaves labels that often sit on the
+wrong touch (a pass logged 1 s late is nearer to its own reception than to the
+kick). So the **primary** label variant is **`synced`**: after the per-half
+offset, each pass and shot is moved to the kick made by the player the event
+names (ball leaves that player at speed, within +-3 s), found in the tracking
+without looking at candidates; tolerance stays at the plan's 0.5 s. This uses
+label information (who, roughly when) only to fix the label's time; it is never
+a model input. Consequences to state in the README: candidate recall against
+synchronised times is high partly by construction, so the detector-independent
+numbers (raw and aligned clock) are reported next to it; "other" events
+(duels, clearances) carry no usable player id for this and stay on the aligned
+clock, so that class remains noisy. All models are scored on both variants
+(LOMO); the learning curve is run on the primary variant only (compute).
+
+**Other P3 decisions.** Events of the same period logged within one frame of
+each other (e.g. a `recovery` and the `pass` that follows it) are merged into
+one scoring event with priority shot > pass > other (256 events merged), since
+one touch can only receive one label. Event-type mapping: pass -> pass; shot ->
+shot; TacklingGame, OtherBallAction, recovery, BallDeflection, Nutmeg -> other;
+everything else (Delete, ball_out, fouls, cards, substitutions, annotations) is
+dropped from scoring.
+
+## P5 compute plan
+
+TabPFN v3.5 on 4 CPU cores costs about 16-22 ms per (train + test) row. With
+~14,000 training rows per LOMO fold, uncapped learning curves would take 7+
+hours here, so TabPFN's context is capped at 3,000 rows (stratified subsample),
+which is the plan's own CPU assumption. An uncapped `tabpfn_full` is run on the
+7 LOMO folds only, to show what the cap costs. Full learning curves without the
+cap would need a GPU.

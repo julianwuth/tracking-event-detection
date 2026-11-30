@@ -6970,6 +6970,38 @@
    "share_candidate_at_restart": 0.926431
   }
  ],
+ "clock_crossfit": [
+  {
+   "clock": "none",
+   "n_events": 6060,
+   "recall_0.5": 0.656601,
+   "recall_1.0": 0.888449
+  },
+  {
+   "clock": "per match",
+   "n_events": 6060,
+   "recall_0.5": 0.662046,
+   "recall_1.0": 0.896205
+  },
+  {
+   "clock": "per period (chosen)",
+   "n_events": 6060,
+   "recall_0.5": 0.665512,
+   "recall_1.0": 0.892739
+  },
+  {
+   "clock": "per period, time only",
+   "n_events": 6060,
+   "recall_0.5": 0.671782,
+   "recall_1.0": 0.90429
+  },
+  {
+   "clock": "slowly varying",
+   "n_events": 6060,
+   "recall_0.5": 0.666832,
+   "recall_1.0": 0.89637
+  }
+ ],
  "per_match": [
   {
    "match_id": "J03WPY",
@@ -7123,8 +7155,8 @@
    "snap_share_pass_shot": 0.89422,
    "snap_dt_median_s": 0.1025,
    "features_added": true,
-   "seconds_candidates": 0.21,
-   "seconds_total": 1.95
+   "seconds_candidates": 0.13,
+   "seconds_total": 1.87
   },
   {
    "match_id": "J03WMX",
@@ -7282,8 +7314,8 @@
    "snap_share_pass_shot": 0.922388,
    "snap_dt_median_s": 0.033,
    "features_added": true,
-   "seconds_candidates": 0.11,
-   "seconds_total": 1.81
+   "seconds_candidates": 0.12,
+   "seconds_total": 2.2
   },
   {
    "match_id": "J03WN1",
@@ -7431,8 +7463,8 @@
    "snap_share_pass_shot": 0.943925,
    "snap_dt_median_s": 0.592,
    "features_added": true,
-   "seconds_candidates": 0.09,
-   "seconds_total": 1.38
+   "seconds_candidates": 0.13,
+   "seconds_total": 1.95
   },
   {
    "match_id": "J03WOH",
@@ -7580,8 +7612,8 @@
    "snap_share_pass_shot": 0.920253,
    "snap_dt_median_s": 0.588,
    "features_added": true,
-   "seconds_candidates": 0.1,
-   "seconds_total": 1.55
+   "seconds_candidates": 0.14,
+   "seconds_total": 2.13
   },
   {
    "match_id": "J03WOY",
@@ -7726,8 +7758,8 @@
    "snap_share_pass_shot": 0.942632,
    "snap_dt_median_s": 0.4835,
    "features_added": true,
-   "seconds_candidates": 0.13,
-   "seconds_total": 1.57
+   "seconds_candidates": 0.1,
+   "seconds_total": 1.93
   },
   {
    "match_id": "J03WQQ",
@@ -7872,8 +7904,8 @@
    "snap_share_pass_shot": 0.922269,
    "snap_dt_median_s": 0.6935,
    "features_added": true,
-   "seconds_candidates": 0.13,
-   "seconds_total": 1.36
+   "seconds_candidates": 0.12,
+   "seconds_total": 1.99
   },
   {
    "match_id": "J03WR9",
@@ -8020,7 +8052,7 @@
    "snap_dt_median_s": 0.292,
    "features_added": true,
    "seconds_candidates": 0.11,
-   "seconds_total": 1.61
+   "seconds_total": 1.78
   }
  ]
 }

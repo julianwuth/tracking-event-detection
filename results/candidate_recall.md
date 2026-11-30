@@ -54,7 +54,7 @@ Labelling tolerance used for `data/dataset.parquet`: 0.5 s.
 
 ## Diagnostics not used for the labels (passes and shots, all matches)
 
-*Time-only offset*: per-period offset without the passer check. *Local offset*: slowly varying offset (in-sample; on held-out passes it was no better than one offset per period). *Snapped*: each pass/shot moved to the strongest kick by its own player (player within 1.8 m of the ball, ball leaves at >= 5 m/s and is >= 2.5 m further away 0.6 s later) within 3.0 s of the aligned time; events without such a kick keep the aligned time. Snapping is a per-event move of the label clock and is NOT used for the dataset.
+*Time-only offset*: per-period offset without the passer check. *Local offset*: slowly varying offset (in-sample; see the held-out check below). *Snapped*: each pass/shot moved to the strongest kick by its own player (player within 1.8 m of the ball, ball leaves at >= 5 m/s and is >= 2.5 m further away 0.6 s later) within 3.0 s of the aligned time; events without such a kick keep the aligned time. Snapping is a per-event move of the label clock and is NOT used for the dataset.
 
 | label clock | recall 0.25s | recall 0.5s | recall 1.0s |
 | --- | --- | --- | --- |
@@ -64,6 +64,18 @@ Labelling tolerance used for `data/dataset.parquet`: 0.5 s.
 | snapped | 93.6% | 95.5% | 97.2% |
 
 Share of passes and shots for which snapping found a kick: 92.3%.
+
+### Held-out check of the clock models (passes, all matches)
+
+Offsets fitted on every other pass (alternating in time) and scored on the remaining passes, both ways round. In-sample numbers flatter the more flexible models; this is the fair comparison.
+
+| label clock | held-out passes | recall 0.5 s | recall 1.0 s |
+| --- | --- | --- | --- |
+| none | 6,060 | 65.7% | 88.8% |
+| per match | 6,060 | 66.2% | 89.6% |
+| per period (chosen) | 6,060 | 66.6% | 89.3% |
+| per period, time only | 6,060 | 67.2% | 90.4% |
+| slowly varying | 6,060 | 66.7% | 89.6% |
 
 ## Threshold trade-off (passes and shots, all matches, aligned clock)
 

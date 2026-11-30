@@ -252,6 +252,43 @@ def _miss_analysis(
     return miss[cols].to_dict("records")
 
 
+def _clock_crossfit(
+    match: MatchData, cand: pd.DataFrame, tolerance_s: float
+) -> list[dict[str, Any]]:
+    """Held-out check of the label-clock models: fit on every other pass, score the rest.
+
+    For both halves of the passes (alternating by time), the offsets are estimated from one
+    half and the candidate recall at 0.5 / 1.0 s is counted on the other half.
+    """
+    ev = match.events
+    passes = ev[ev["event_type"] == "pass"].sort_values(["period_id", "t"])
+    half = pd.Series(np.arange(len(passes)) % 2, index=passes.index)
+    rows = []
+    for k in (0, 1):
+        fit_ev = ev.drop(index=half.index[half != k])
+        test_ids = set(passes.loc[half.index[half != k], "event_id"])
+        models: dict[str, Any] = {
+            "none": None,
+            "per match": L.estimate_time_offsets(
+                cand, fit_ev, tolerance_s, match=match, per_period=False
+            ),
+            "per period (chosen)": L.estimate_time_offsets(cand, fit_ev, tolerance_s, match=match),
+            "per period, time only": L.estimate_time_offsets(cand, fit_ev, tolerance_s),
+            "slowly varying": L.estimate_local_offsets(
+                cand, fit_ev, tolerance_s, LOCAL_HALF_WINDOW_S, match=match
+            ),
+        }
+        for name, spec in models.items():
+            le = L.labelled_events(ev, match.match_id, spec, match.frames)
+            te = le[le["event_id"].isin(test_ids) & (le["label_name"] == "pass")]
+            row: dict[str, Any] = {"clock": name, "half": k, "n_events": len(te)}
+            for tol in (0.5, 1.0):
+                r = L.candidate_recall(cand, te, tol).set_index("label_name").loc["all"]
+                row[f"n_matched_{tol}"] = int(r["n_matched"])
+            rows.append(row)
+    return rows
+
+
 def process_match(
     match: MatchData,
     config: CandidateConfig | None = None,
@@ -343,6 +380,7 @@ def process_match(
         "snap_share_pass_shot": float(ps_snapped["snapped"].mean()) if len(ps_snapped) else 0.0,
         "snap_dt_median_s": float(kick["snap_dt"].median()) if len(kick) else 0.0,
         "sweep": sweep_rows,
+        "clock_crossfit": _clock_crossfit(match, cand, tolerance_s),
         "misses": _miss_analysis(match, cand, ev, snapped, tolerance_s),
         "restarts": _restart_rows(match, cand, ev),
         "features_added": features_added,
@@ -392,6 +430,18 @@ def summarise(
         "triggered": bool(mr05 < 0.8),
         "recommended_tolerance_s": 1.0 if mr05 < 0.8 else 0.5,
     }
+    cf = pd.DataFrame([x for r in reports for x in r["clock_crossfit"]])
+    crossfit = []
+    if len(cf):
+        for name, g in cf.groupby("clock", sort=False):
+            crossfit.append(
+                {
+                    "clock": name,
+                    "n_events": int(g["n_events"].sum()),
+                    "recall_0.5": float(g["n_matched_0.5"].sum() / g["n_events"].sum()),
+                    "recall_1.0": float(g["n_matched_1.0"].sum() / g["n_events"].sum()),
+                }
+            )
     sweep = pd.DataFrame([s | {"match_id": r["match_id"]} for r in reports for s in r["sweep"]])
     sweep_summary = []
     if len(sweep):
@@ -441,11 +491,12 @@ def summarise(
         "sweep": sweep_summary,
         "misses_summary": _miss_summary(misses),
         "recall_by_restart_type": restart_summary,
+        "clock_crossfit": crossfit,
         "per_match": [
             {
                 k: v
                 for k, v in r.items()
-                if k not in ("recall", "matching", "misses", "sweep", "restarts")
+                if k not in ("recall", "matching", "misses", "sweep", "restarts", "clock_crossfit")
             }
             for r in reports
         ],
@@ -642,8 +693,7 @@ def render_markdown(summary: dict[str, Any]) -> str:
     out += ["## Diagnostics not used for the labels (passes and shots, all matches)", ""]
     out.append(
         "*Time-only offset*: per-period offset without the passer check. *Local offset*: "
-        "slowly varying offset (in-sample; on held-out passes it was no better than one "
-        "offset per period). *Snapped*: each pass/shot moved to the strongest kick by its "
+        "slowly varying offset (in-sample; see the held-out check below). *Snapped*: each pass/shot moved to the strongest kick by its "
         "own player (player within 1.8 m of the ball, ball leaves at >= 5 m/s and is "
         f">= 2.5 m further away 0.6 s later) within {SNAP_WINDOW_S} s of the aligned time; "
         "events without such a kick keep the aligned time. Snapping is a per-event move "
@@ -667,6 +717,24 @@ def render_markdown(summary: dict[str, Any]) -> str:
     out += [_md_table(pd.DataFrame(rows)), ""]
     share = np.mean([r["snap_share_pass_shot"] for r in per.values()])
     out += [f"Share of passes and shots for which snapping found a kick: {_pct(share)}.", ""]
+    if summary["clock_crossfit"]:
+        out += ["### Held-out check of the clock models (passes, all matches)", ""]
+        out.append(
+            "Offsets fitted on every other pass (alternating in time) and scored on the "
+            "remaining passes, both ways round. In-sample numbers flatter the more flexible "
+            "models; this is the fair comparison."
+        )
+        out.append("")
+        rows = [
+            {
+                "label clock": r["clock"],
+                "held-out passes": f"{r['n_events']:,}",
+                "recall 0.5 s": _pct(r["recall_0.5"]),
+                "recall 1.0 s": _pct(r["recall_1.0"]),
+            }
+            for r in summary["clock_crossfit"]
+        ]
+        out += [_md_table(pd.DataFrame(rows)), ""]
 
     out += ["## Threshold trade-off (passes and shots, all matches, aligned clock)", ""]
     out.append(
