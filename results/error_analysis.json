@@ -1115,9 +1115,5 @@
   "shot",
   "other"
  ],
- "missing": [
-  "curve_matches/synced/rules: 42 of 60 points missing",
-  "curve_matches/synced/xgboost: 42 of 60 points missing",
-  "curve_matches/synced/tabpfn: 42 of 60 points missing"
- ]
+ "missing": []
 }

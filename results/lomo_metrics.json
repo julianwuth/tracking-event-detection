@@ -1,5 +1,5 @@
 {
- "description": "Leave-one-match-out results. 'candidate': per-class precision / recall / F1 / support over all candidate rows pooled over the folds, macro F1 over the 4 classes ['no_event', 'pass', 'shot', 'other']. 'end_to_end': labelled events matched one-to-one to predicted candidates of the same class within tolerance_s (events without any candidate are misses), macro F1 over ['pass', 'shot', 'other']. ci95: percentile bootstrap resampling match halves (match_id, period_id).",
+ "description": "Leave-one-match-out results. 'candidate': per-class precision / recall / F1 / support over all candidate rows pooled over the folds, macro F1 over the 4 classes ['no_event', 'pass', 'shot', 'other']. 'end_to_end': labelled events matched one-to-one to predicted candidates of the same class within tolerance_s (events without any candidate are misses), macro F1 over ['pass', 'shot', 'other']. ci95: percentile bootstrap resampling match halves (match_id, period_id). 'paired' holds the pairs tabpfn_minus_xgboost, tabpfn_full_minus_tabpfn, tabpfn_full_minus_xgboost (a pair is absent while either model has no cached fold): model a minus model b on the folds both have ('folds'), for candidate and end-to-end macro F1 and pass F1, with both models' values, 'difference' and its ci95, both models scored on the same resampled match halves.",
  "class_names": [
   "no_event",
   "pass",
@@ -945,6 +945,58 @@
       ],
       "n_halves": 14
      }
+    },
+    "tabpfn_full_minus_xgboost": {
+     "comparison": "tabpfn_full minus xgboost",
+     "folds": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "candidate_macro_f1": {
+      "tabpfn_full": 0.6587,
+      "xgboost": 0.6546,
+      "difference": 0.0041,
+      "ci95": [
+       -0.0097,
+       0.0193
+      ],
+      "n_halves": 14
+     },
+     "candidate_pass_f1": {
+      "tabpfn_full": 0.9076,
+      "xgboost": 0.9022,
+      "difference": 0.0054,
+      "ci95": [
+       0.0017,
+       0.0091
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_macro_f1": {
+      "tabpfn_full": 0.5375,
+      "xgboost": 0.5287,
+      "difference": 0.0087,
+      "ci95": [
+       -0.0074,
+       0.0275
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_pass_f1": {
+      "tabpfn_full": 0.8879,
+      "xgboost": 0.8822,
+      "difference": 0.0056,
+      "ci95": [
+       0.0022,
+       0.0092
+      ],
+      "n_halves": 14
+     }
     }
    }
   },
@@ -1631,9 +1683,5 @@
    }
   }
  },
- "missing": [
-  "curve_matches/synced/rules: 42 of 60 points missing",
-  "curve_matches/synced/xgboost: 42 of 60 points missing",
-  "curve_matches/synced/tabpfn: 42 of 60 points missing"
- ]
+ "missing": []
 }
