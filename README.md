@@ -17,8 +17,8 @@ The answer below comes from 7 open Bundesliga and 2. Bundesliga matches (25 fps 
 - **Passes are detected well.** On labelled passes (`synced` labels: event-feed passes moved onto the named player's kick in the tracking; tolerance 0.5 s), all learned models reach end-to-end F1 0.88–0.89 (TabPFN (full context) 0.89 [0.88, 0.90], TabPFN (3,000-row context) 0.88 [0.87, 0.89], XGBoost 0.88 [0.87, 0.89]); the rules reach 0.78. TabPFN (full context) is highest, 0.004 above the next model, TabPFN (3,000-row context): paired lead over TabPFN (3,000-row context) +0.004 [+0.002, +0.006]; paired lead over XGBoost +0.006 [+0.002, +0.009].
 - **Shots are uncertain:** only 171 labelled shots in 7 matches; end-to-end shot F1 is 0.67 [0.60, 0.74] for TabPFN (full context), 0.66 [0.60, 0.72] for TabPFN (3,000-row context) and 0.61 [0.55, 0.67] for XGBoost; the wide intervals overlap, so the ranking is not settled.
 - **"Other" on-ball events (duels, tackles, clearances, recoveries, deflections and other ball contacts) are essentially undetected by the learned models:** end-to-end recall 0.03–0.05 (F1 0.05–0.09); the rule baseline reaches recall 0.21 (F1 0.24). This class keeps the noisy event clock and pulls every macro F1 down.
-- **Trained on the six other matches (leave-one-match-out):** TabPFN (3,000-row context) and XGBoost show no clear difference: the paired 95% interval of TabPFN minus XGBoost contains 0 for every metric (end-to-end pass F1 +0.002 [-0.003, +0.006]; candidate-level macro F1 -0.003 [-0.025, +0.022]). Without the cap, against the capped model: the uncapped model is ahead on end-to-end pass F1 by 0.004 [+0.002, +0.006] and candidate-level pass F1 by 0.004 [+0.001, +0.007]; no clear difference on both macro F1s. Without the cap, against XGBoost: the uncapped model is ahead on end-to-end pass F1 by 0.006 [+0.002, +0.009] and candidate-level pass F1 by 0.005 [+0.002, +0.009]; no clear difference on both macro F1s.
-- **Data efficiency (learning curves, candidate level, 10 of 10 planned repeats):** By rows, TabPFN (3,000-row context) has the higher mean macro F1 at 100 rows, 300 rows, 1,000 rows and 3,000 rows (29 of 40 repeats won) and XGBoost at all rows (TabPFN wins 3 of 10); by matches, TabPFN (3,000-row context) has the higher mean macro F1 at 1 match and 5 matches (13 of 20 repeats won) and XGBoost at 2 matches, 3 matches, 4 matches and 6 matches (TabPFN wins 11 of 40). In pass F1 TabPFN is above or level at every size. From 2 matches on (more than 3,000 training rows) TabPFN sees only a 3,000-row subsample, while XGBoost sees every row.
+- **Trained on the six other matches (leave-one-match-out):** TabPFN (3,000-row context) and XGBoost show no clear difference: the paired 95% interval of TabPFN minus XGBoost contains 0 for every metric (end-to-end pass F1 +0.002 [-0.003, +0.006]; candidate-level macro F1 -0.003 [-0.025, +0.022]). Without the cap, against the capped model: the uncapped model is ahead on end-to-end pass F1 by 0.004 [+0.002, +0.006] and candidate-level pass F1 by 0.004 [+0.001, +0.007]; no clear difference on either macro F1. Without the cap, against XGBoost: the uncapped model is ahead on end-to-end pass F1 by 0.006 [+0.002, +0.009] and candidate-level pass F1 by 0.005 [+0.002, +0.009]; no clear difference on either macro F1.
+- **Data efficiency (learning curves, candidate level, 10 of 10 planned repeats):** By rows, TabPFN (3,000-row context) has the higher mean macro F1 at 100 rows, 300 rows, 1,000 rows and 3,000 rows (29 of 40 repeats won) and XGBoost at all rows (TabPFN wins 3 of 7); by matches, TabPFN (3,000-row context) has the higher mean macro F1 at 1 match and 5 matches (13 of 19 repeats won) and XGBoost at 2 matches, 3 matches, 4 matches and 6 matches (TabPFN wins 11 of 37). At all rows, 5 matches and 6 matches some repeats coincide, and repeats won count each distinct split once (see the learning-curve table). In pass F1 TabPFN is above or level at every size. From 2 matches on (more than 3,000 training rows) TabPFN sees only a 3,000-row subsample, while XGBoost sees every row.
 
 <!-- END GENERATED: headline -->
 
@@ -190,7 +190,7 @@ Not used, by design: the event feed, the possession flag in the tracking feed (o
 - **Leave-one-match-out** over the 7 matches: no match is ever in both training and test.
 - **Candidate level:** per-class precision, recall and F1 over all candidate rows pooled over the folds; macro F1 over no event, pass, shot and other. **End to end:** labelled events matched one-to-one to candidates predicted as their class within the tolerance; events without any candidate are misses; macro F1 over pass, shot and other.
 - **Intervals:** percentile bootstrap resampling match halves. Model differences are paired: both models are scored on the same resampled halves.
-- **Learning curves:** macro F1 (and pass F1) against the number of training rows and the number of training matches. Each repeat holds out one match (balanced: each match is held out once before any is held out twice) and draws nested training subsets from the other six, identical for every model. The plan's target is 10 repeats; tables use only repeats that every compared model has finished.
+- **Learning curves:** macro F1 (and pass F1) against the number of training rows and the number of training matches. Each repeat holds out one match (balanced: each match is held out once before any is held out twice) and draws nested training subsets from the other six, identical for every model. The order in which matches are held out is drawn at random, and with more repeats than matches some repeats share a held-out match: at the full-data size such repeats are identical, and at a smaller size they coincide when they happen to draw the same training data. The [learning-curve table](#learning-curve-numbers) names the repeats that coincide and counts each distinct split once in repeats won. The plan's target is 10 repeats; tables use only repeats that every compared model has finished.
 
 #### Per-class precision and recall
 
@@ -260,9 +260,11 @@ Paired differences on the same held-out matches (`synced` labels); the bootstrap
 | 300 rows | 0.579 ± 0.021 | 0.559 ± 0.054 | 0.592 ± 0.045 | +0.034 ± 0.049 | 8 of 10 | 0.784 ± 0.021 | 0.862 ± 0.027 | 0.884 ± 0.017 |
 | 1,000 rows | 0.582 ± 0.018 | 0.576 ± 0.043 | 0.601 ± 0.034 | +0.025 ± 0.046 | 6 of 10 | 0.786 ± 0.022 | 0.879 ± 0.019 | 0.894 ± 0.015 |
 | 3,000 rows | 0.578 ± 0.015 | 0.623 ± 0.034 | 0.630 ± 0.029 | +0.007 ± 0.017 | 7 of 10 | 0.785 ± 0.021 | 0.896 ± 0.017 | 0.906 ± 0.016 |
-| all (13,946 rows) | 0.588 ± 0.019 | 0.652 ± 0.025 | 0.643 ± 0.011 | -0.009 ± 0.018 | 3 of 10 | 0.788 ± 0.020 | 0.906 ± 0.017 | 0.907 ± 0.015 |
+| all (13,946 rows) | 0.588 ± 0.019 | 0.652 ± 0.025 | 0.643 ± 0.011 | -0.009 ± 0.018 | 3 of 7 distinct | 0.788 ± 0.020 | 0.906 ± 0.017 | 0.907 ± 0.015 |
 
 *Repeats used: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 (macro F1 from the file's `summary` / `paired_tabpfn_minus_xgboost` entries, which cover exactly these repeats; pass F1 computed from the per-repeat `rows`).*
+
+*Repeated splits. At all rows, repeats 7, 8 and 9 coincide with repeats 0, 1 and 2 respectively (identical held-out match, training size and stored scores for every model), so this size has 7 distinct splits; TabPFN (3,000-row context) wins 3 of the 7 distinct splits. The means ± std in that row are over all 10 repeats and so include the 3 repeated splits.*
 
 *Beyond 3,000 training rows TabPFN is fitted on a class-stratified 3,000-row subsample, while XGBoost and the rules see every row.*
 
@@ -274,10 +276,12 @@ Paired differences on the same held-out matches (`synced` labels); the bootstrap
 | 2 matches (4,666 rows) | 0.590 ± 0.023 | 0.645 ± 0.025 | 0.627 ± 0.030 | -0.018 ± 0.026 | 3 of 10 | 0.786 ± 0.022 | 0.896 ± 0.015 | 0.901 ± 0.018 |
 | 3 matches (7,111 rows) | 0.588 ± 0.018 | 0.645 ± 0.018 | 0.627 ± 0.026 | -0.018 ± 0.022 | 2 of 10 | 0.787 ± 0.020 | 0.900 ± 0.016 | 0.906 ± 0.015 |
 | 4 matches (9,420 rows) | 0.587 ± 0.018 | 0.637 ± 0.027 | 0.635 ± 0.023 | -0.002 ± 0.032 | 3 of 10 | 0.786 ± 0.021 | 0.900 ± 0.016 | 0.903 ± 0.016 |
-| 5 matches (11,710 rows) | 0.590 ± 0.015 | 0.649 ± 0.025 | 0.650 ± 0.032 | +0.001 ± 0.038 | 4 of 10 | 0.786 ± 0.021 | 0.904 ± 0.017 | 0.905 ± 0.013 |
-| 6 matches (13,946 rows) | 0.588 ± 0.019 | 0.652 ± 0.025 | 0.643 ± 0.011 | -0.009 ± 0.018 | 3 of 10 | 0.788 ± 0.020 | 0.906 ± 0.017 | 0.907 ± 0.015 |
+| 5 matches (11,710 rows) | 0.590 ± 0.015 | 0.649 ± 0.025 | 0.650 ± 0.032 | +0.001 ± 0.038 | 4 of 9 distinct | 0.786 ± 0.021 | 0.904 ± 0.017 | 0.905 ± 0.013 |
+| 6 matches (13,946 rows) | 0.588 ± 0.019 | 0.652 ± 0.025 | 0.643 ± 0.011 | -0.009 ± 0.018 | 3 of 7 distinct | 0.788 ± 0.020 | 0.906 ± 0.017 | 0.907 ± 0.015 |
 
 *Repeats used: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 (macro F1 from the file's `summary` / `paired_tabpfn_minus_xgboost` entries, which cover exactly these repeats; pass F1 computed from the per-repeat `rows`).*
+
+*Repeated splits. At 5 matches, repeat 7 coincides with repeat 0 (identical held-out match, training size and stored scores for every model), so this size has 9 distinct splits; TabPFN (3,000-row context) wins 4 of the 9 distinct splits. The means ± std in that row are over all 10 repeats and so include the repeated split. At 6 matches, repeats 7, 8 and 9 coincide with repeats 0, 1 and 2 respectively (identical held-out match, training size and stored scores for every model), so this size has 7 distinct splits; TabPFN (3,000-row context) wins 3 of the 7 distinct splits. The means ± std in that row are over all 10 repeats and so include the 3 repeated splits.*
 
 *From 2 matches on (more than 3,000 training rows) TabPFN is fitted on a class-stratified 3,000-row subsample, while XGBoost and the rules see every row.*
 
@@ -379,7 +383,7 @@ Measured wall time per stage of `scripts/run_full.sh` on this machine (summed ov
 | `rawclock` | 14 min | 1 | 2026-11-30T17:17:11+00:00 |
 | `tabpfn_full` | 44 min | 1 | 2026-11-30T18:00:50+00:00 |
 
-*Total so far: 4.2 h. Results generated 2026-11-30T19:59:39+00:00.*
+*Total: 4.2 h. Results generated 2026-11-30T19:59:39+00:00.*
 
 <!-- END GENERATED: setup_table -->
 
@@ -397,7 +401,7 @@ The full log of decisions, review outcomes and bug fixes is [`NOTES.md`](NOTES.m
 6. **TabPFN's context is capped at 3,000 rows on CPU** (the plan's own CPU assumption); an uncapped TabPFN is run on the leave-one-match-out folds to show what the cap costs.
 7. **The rule baseline has a rule for "other"** in addition to the pass and shot rules the plan names, and its thresholds are fitted per training set.
 8. **Held-out matches in the learning curve are balanced** across repeats rather than drawn freely (the plan does not say which match is held out).
-9. **The detector's acceleration threshold was loosened from 15 to 10 m/s²** (the plan's fallback for low candidate recall).
+9. **The detector's acceleration threshold was lowered from the first implementation's default of 15 m/s² to 10 m/s²** (the plan's fallback for low candidate recall: loosen thresholds). The plan itself gives no value for this threshold.
 10. **Events logged within one frame of each other are merged into one scoring event**, since one touch can carry only one label.
 11. **"Other" covers more event types than the plan's duel, clearance and tackle:** also recoveries, deflections and other ball actions.
 12. **Learning curves run on the primary label variant only** (compute).
@@ -435,7 +439,7 @@ KICKOFF.md           the kickoff prompt of the build session
 
 > Bassek, M., Rein, R., Weber, H. et al. An integrated dataset of spatiotemporal and event data in elite soccer. *Scientific Data* 12, 195 (2025). https://doi.org/10.1038/s41597-025-04505-y
 
-**TabPFN** is by Prior Labs ([github.com/PriorLabs/TabPFN](https://github.com/PriorLabs/TabPFN)). The `tabpfn` Python package is under the Apache 2.0 licence. The weights used here are `tabpfn-v3.5-20260909` (TabPFN v3.5, exact package and weights versions in the [run configuration](#run-configuration)); their model card on Hugging Face ([Prior-Labs/tabpfn_3_5](https://huggingface.co/Prior-Labs/tabpfn_3_5)) gives the licence as `tabpfn-3-5-license-v1.0`, the "TABPFN-3.5 Non-Commercial License". The card states: "The key restriction is that the model, its derivatives, and its outputs cannot be used for any commercial or production purpose. This includes, but is not limited to, revenue-generating products, competitive benchmarking for procurement, client deliverables, or using the model’s results for internal commercial decision-making." Anyone reusing this pipeline commercially needs a commercial TabPFN licence or another model.
+**TabPFN** is by Prior Labs ([github.com/PriorLabs/TabPFN](https://github.com/PriorLabs/TabPFN)). The `tabpfn` Python package is under the Apache 2.0 licence. The weights used here are `tabpfn-v3.5-20260909` (TabPFN v3.5, exact package and weights versions in the [run configuration](#run-configuration)); their model card on Hugging Face ([Prior-Labs/tabpfn_3_5](https://huggingface.co/Prior-Labs/tabpfn_3_5)) gives the licence as `tabpfn-3-5-license-v1.0`, which the `LICENSE` file of that model repository names the "TABPFN-3.5 Non-Commercial License". The model card states: "The key restriction is that the model, its derivatives, and its outputs cannot be used for any commercial or production purpose. This includes, but is not limited to, revenue-generating products, competitive benchmarking for procurement, client deliverables, or using the model’s results for internal commercial decision-making." Anyone reusing this pipeline commercially needs a commercial TabPFN licence or another model.
 
 **Other software.** [kloppy](https://github.com/PySport/kloppy) (BSD 3-Clause) for loading the data and [XGBoost](https://github.com/dmlc/xgboost) (Apache 2.0) for the boosting baseline.
 

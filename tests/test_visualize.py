@@ -221,7 +221,8 @@ def test_lomo_figures_handle_partial_results(tmp_path: Path, case: str) -> None:
     if case == "partial_folds":
         text = vz.figure_text(vz.results_overview_figure(lomo))
         assert "3/7 folds" in text
-        assert "TabPFN has 3 of 7 folds done, so its scores cover fewer rows" in text
+        assert ("TabPFN (3,000-row context) has 3 of 7 folds done, so its scores cover fewer "
+                "rows") in " ".join(text.split())
     if case == "missing_model":
         assert "TabPFN" in vz.figure_text(vz.results_overview_figure(lomo))
 
@@ -263,7 +264,7 @@ def test_learning_curve_none_and_missing_model(tmp_path: Path) -> None:
     _png_ok(vz.learning_curve_figure(None), tmp_path, "curve_none")
     fig = vz.learning_curve_figure(make_curve(repeats=3, models=("rules", "xgboost")))
     text = vz.figure_text(fig)
-    assert "TabPFN not yet run" in text
+    assert "TabPFN (3,000-row context) not yet run" in text
     assert "0 of 10 planned" in vz.figure_text(vz.learning_curve_figure(make_curve(repeats=0)))
 
 
@@ -547,7 +548,7 @@ def test_paired_difference_partial(tmp_path: Path) -> None:
         ("none", None, None, ["LOMO paired differences not available yet",
                               "learning-curve paired differences not reported yet"]),
         ("lomo_only", make_lomo(models=("rules", "xgboost", "tabpfn")), make_curve(repeats=0),
-         ["TabPFN without context cap not yet run",
+         ["TabPFN (full context) not yet run",
           "learning-curve paired differences not reported yet"]),
         ("few_repeats", make_lomo(), make_curve(repeats=2), ["2 of 10 planned repeats"]),
     ):
@@ -558,7 +559,7 @@ def test_paired_difference_partial(tmp_path: Path) -> None:
         for e in expect:
             assert e in text, (name, e)
     full = vz.figure_text(vz.paired_difference_figure(make_lomo(), make_curve(repeats=10)))
-    assert "TabPFN better" in full and "XGBoost better" in full
+    assert "TabPFN (3,000-row context)\nbetter" in full and "XGBoost better" in full
     assert "−0.003" in full and "+0.002" in full  # values as stored
     pts = vz.curve_paired_points(make_curve(repeats=3))
     assert len(pts) == 11 and (pts["size_key"] == -1).sum() == 1
@@ -566,7 +567,7 @@ def test_paired_difference_partial(tmp_path: Path) -> None:
 
 def test_paired_difference_with_and_without_full_vs_xgboost(tmp_path: Path) -> None:
     key = "tabpfn_full_minus_xgboost"
-    label = "TabPFN without cap minus XGBoost"
+    label = "TabPFN (full context) minus XGBoost"
     curve = make_curve(repeats=10)
     # with the pair: three groups in (a), the new one in the uncapped model's colour
     lomo = make_lomo()
@@ -598,7 +599,7 @@ def test_paired_difference_with_and_without_full_vs_xgboost(tmp_path: Path) -> N
     text = " ".join(vz.figure_text(fig).split())  # footnote lines are wrapped
     assert label not in text.replace(f"not shown in (a): {label}", "")
     assert f"Partial results: no paired result yet, not shown in (a): {label}." in text
-    assert "TabPFN without cap minus TabPFN" in text
+    assert "TabPFN (full context) minus TabPFN (3,000-row context)" in text
     assert not _segments(fig, f"ci:paired:{key}:candidate_macro_f1")
     assert len(_segments(fig, "ci:paired:tabpfn_full_minus_tabpfn:candidate_macro_f1")) == 1
     assert fig.get_figheight() == 6.0 < three_height
@@ -606,9 +607,10 @@ def test_paired_difference_with_and_without_full_vs_xgboost(tmp_path: Path) -> N
     # without the uncapped model at all: both of its pairs are named as not yet run
     fig = vz.paired_difference_figure(make_lomo(models=("rules", "xgboost", "tabpfn")), curve)
     text = " ".join(vz.figure_text(fig).split())
-    assert ("TabPFN without context cap not yet run (not shown in (a): "
-            "TabPFN without cap minus XGBoost, TabPFN without cap minus TabPFN)") in text
-    assert "TabPFN minus XGBoost" in text
+    assert ("TabPFN (full context) not yet run (not shown in (a): TabPFN (full context) minus "
+            "XGBoost, TabPFN (full context) minus TabPFN (3,000-row context))") in text
+    assert "TabPFN (3,000-row context) minus XGBoost" in text
+    assert "no context cap" not in text and "without cap" not in text
 
 
 def test_clip_caption_counts() -> None:
@@ -625,3 +627,12 @@ def test_clip_gif_skips_leading_dead_ball_frames(tmp_path: Path) -> None:
     assert clip.first_alive == 10
     res = vz.make_clip_gif(clip, tmp_path / "clip.gif", settings=((5, 400),))
     assert res.n_frames == len(range(10, clip.t.size, 5))
+
+
+def test_model_labels_are_the_readme_names() -> None:
+    from tracking_events import readme_tables as rt
+
+    for m in ("rules", "xgboost", "tabpfn", "tabpfn_full"):
+        assert vz.MODEL_LABELS[m] == rt.model_label(m)
+    for _, label, _ in vz.PAIRED_LOMO:
+        assert "without cap" not in label and "no context cap" not in label

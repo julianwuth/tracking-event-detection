@@ -462,7 +462,8 @@ def test_paired_sentence_groups_metrics_and_brief_mode() -> None:
     blk["end_to_end_macro_f1"]["ci95"] = [-0.01, 0.02]
     full = rt.paired_sentence(blk, "A", "B", "a", "b")
     assert full.startswith("A minus B, paired on the 7 held-out matches both have: a ahead on")
-    assert "no clear difference on both macro F1s." in full
+    assert "no clear difference on either macro F1." in full
+    assert "both macro F1s" not in full
     brief = rt.paired_sentence(blk, "A", "B", "a", "b", brief=True)
     assert brief.startswith("a is ahead on end-to-end pass F1 by 0.010 [+0.001, +0.020] and "
                             "candidate-level pass F1 by 0.010")
@@ -472,6 +473,21 @@ def test_paired_sentence_groups_metrics_and_brief_mode() -> None:
     behind = rt.paired_sentence(paired_block(-0.01, (-0.02, -0.001)), "A", "B", "a", "b",
                                 brief=True)
     assert behind.startswith("b is ahead on end-to-end pass F1 by 0.010 [+0.001, +0.020]")
+
+
+def test_paired_sentence_either_wording_for_every_level_group() -> None:
+    blk = paired_block(0.01, (0.001, 0.02))
+    for k in ("candidate_pass_f1", "end_to_end_pass_f1"):
+        blk[k]["ci95"] = [-0.01, 0.02]
+    assert "no clear difference on either pass F1." in rt.paired_sentence(blk, "A", "B", "a", "b")
+    blk = paired_block(0.01, (0.001, 0.02))
+    blk["end_to_end_macro_f1"]["ci95"] = [-0.01, 0.02]
+    one = rt.paired_sentence(blk, "A", "B", "a", "b")
+    assert "no clear difference on end-to-end macro F1." in one and "either" not in one
+    blk["candidate_pass_f1"]["ci95"] = [-0.01, 0.02]
+    two = rt.paired_sentence(blk, "A", "B", "a", "b")
+    assert "no clear difference on end-to-end macro F1 and candidate-level pass F1." in two
+    assert "either" not in two
 
 
 PASS_LABELS = ("`synced` labels: event-feed passes moved onto the named player's kick in "
@@ -966,6 +982,132 @@ def test_learning_curve_tables_name_the_capped_model_and_the_cap() -> None:
     assert "*Beyond 3,000 training rows TabPFN is fitted on a class-stratified" in rows_part
     assert ("*From 2 matches on (more than 3,000 training rows) TabPFN is fitted on a "
             "class-stratified 3,000-row subsample") in matches_part
+
+
+# repeats that coincide (same held-out match and training set) in the learning curves
+CORE = ("rules", "xgboost", "tabpfn")
+DUP_DELTAS = [0.01, -0.01, -0.02, 0.02, -0.01, -0.01, 0.03]  # TabPFN minus XGBoost, repeats 0-6
+
+
+def curve_with_duplicates(deltas: list[float] | None = None,
+                          paired_json: dict[tuple[str, int | None], int] | None = None
+                          ) -> dict[str, Any]:
+    """10 repeats; at all rows and at 6 matches repeats 7, 8, 9 repeat 0, 1, 2 exactly.
+
+    Elsewhere repeats 7-9 hold out the same match as 0-2 (``curve_rows``) but score
+    differently, as with different training draws. ``paired_json`` adds the file's own
+    ``paired_tabpfn_minus_xgboost`` entries ((curve, size) -> n_tabpfn_wins).
+    """
+    deltas = DUP_DELTAS if deltas is None else deltas
+    reps = dict.fromkeys(CORE, 10)
+    curve = make_curve(reps, reps, repeats_planned=10)
+    vb = curve["variants"]["synced"]
+    idx = {(r["model"], r["curve"], r["size"], r["repeat"]): r for r in vb["rows"]}
+    for cname, size in (("rows", None), ("matches", 6)):
+        for rep, d in enumerate(deltas):
+            x = idx[("xgboost", cname, size, rep)]["macro_f1"]
+            idx[("tabpfn", cname, size, rep)]["macro_f1"] = round(x + d, 4)
+        for later, earlier in ((7, 0), (8, 1), (9, 2)):
+            for m in CORE:
+                rec = dict(idx[(m, cname, size, earlier)], repeat=later, fit_seconds=2.5)
+                idx[(m, cname, size, later)].clear()
+                idx[(m, cname, size, later)].update(rec)
+    for (cname, size), wins in (paired_json or {}).items():
+        vb["paired_tabpfn_minus_xgboost"].append({
+            "curve": cname, "size": size, "n_repeats": 10, "diff_mean": -0.001,
+            "diff_std": 0.02, "n_tabpfn_wins": wins, "n_ties": 0})
+    return curve
+
+
+def test_duplicate_repeats_detected_only_where_records_are_identical() -> None:
+    res = results(curve=curve_with_duplicates())
+    rows = rt.curve_stats(res, "rows")
+    matches = rt.curve_stats(res, "matches")
+    assert rows is not None and matches is not None
+    assert rows.duplicates == {None: [(7, 0), (8, 1), (9, 2)]}
+    assert matches.duplicates == {6: [(7, 0), (8, 1), (9, 2)]}  # not at 1-5 matches
+    # wins counted from the rows: repeats 0, 3, 6 and 7 (= 0) -> 4 of 10, 3 of 7 distinct
+    assert rows.paired[None][1:3] == (4, 10)
+    assert rows.paired_distinct == {None: (3, 7)}
+    assert rt.split_counts(rows, None) == (3, 7) and rt.split_counts(rows, 100) == (10, 10)
+    # identical scores but another held-out match, or one score differing: not a duplicate
+    rec = {"test_match": "A", "n_train_rows": 10, "macro_f1": 0.5, "fit_seconds": 1.0}
+    recs = {"m": {0: rec, 1: dict(rec, test_match="B"), 2: dict(rec, macro_f1=0.6),
+                  3: dict(rec, fit_seconds=9.0)}}
+    assert rt.duplicate_repeats(recs, [0, 1, 2, 3]) == [(3, 0)]
+    # one model differing is enough to keep the repeat
+    recs2 = {"a": {0: rec, 1: dict(rec)}, "b": {0: rec, 1: dict(rec, macro_f1=0.7)}}
+    assert rt.duplicate_repeats(recs2, [0, 1]) == []
+
+
+def test_duplicate_repeats_table_footnote_and_cells() -> None:
+    lc = rt.block_learning_curve_table(results(curve=curve_with_duplicates()))
+    rows_part, matches_part = lc.split("**By training matches**")
+    assert "| 3 of 7 distinct |" in rows_part and "| 10 of 10 |" in rows_part
+    assert ("*Repeated splits. At all rows, repeats 7, 8 and 9 coincide with repeats 0, 1 and 2 "
+            "respectively (identical held-out match, training size and stored scores for every "
+            "model), so this size has 7 distinct splits; TabPFN (3,000-row context) wins 3 of "
+            "the 7 distinct splits. The means ± std in that row are over all 10 repeats and so "
+            "include the 3 repeated splits.*") in rows_part
+    assert "At 6 matches, repeats 7, 8 and 9 coincide with repeats 0, 1 and 2" in matches_part
+    assert "At 5 matches" not in matches_part
+    assert matches_part.count("distinct |") == 1
+
+
+def test_duplicate_repeats_headline_counts_distinct_splits() -> None:
+    line = _eff_line(rt.block_headline(results(curve=curve_with_duplicates())))
+    assert ("With up to 1,000 rows or 3 matches, TabPFN (3,000-row context) has the higher mean "
+            "macro F1 (30 of 30 and 30 of 30 repeats won); from 3,000 rows or 4 matches on, "
+            "XGBoost does (TabPFN wins 3 of 17 and 3 of 27).") in line
+    assert ("At all rows and 6 matches some repeats coincide, and repeats won count each "
+            "distinct split once (see the learning-curve table).") in line
+
+
+def test_no_duplicate_footnote_without_duplicates() -> None:
+    res = results(curve=make_curve(dict.fromkeys(CORE, 10), dict.fromkeys(CORE, 10),
+                                   repeats_planned=10))
+    assert all(not s.duplicates for c in rt.CURVES if (s := rt.curve_stats(res, c)))
+    assert "Repeated splits" not in rt.block_learning_curve_table(res)
+    assert "distinct" not in rt.block_learning_curve_table(res)
+    assert "coincide" not in rt.block_headline(res)
+
+
+def test_duplicate_wins_from_the_json_and_undecidable_ties() -> None:
+    # the file's own count is used and the dropped repeats' wins subtracted
+    curve = curve_with_duplicates(paired_json={("rows", None): 4})
+    st = rt.curve_stats(results(curve=curve), "rows")
+    assert st is not None and st.paired_distinct == {None: (3, 7)}
+    # repeat 0 (and so 7) tie at 4 decimals: the file's count (here 4) is not decidable
+    tied = [0.0, *DUP_DELTAS[1:]]
+    curve = curve_with_duplicates(tied, paired_json={("rows", None): 4})
+    res = results(curve=curve)
+    st = rt.curve_stats(res, "rows")
+    assert st is not None and st.paired_distinct == {None: (None, 7)}
+    assert rt.split_counts(st, None) == (4, 10)
+    lc = rt.block_learning_curve_table(res)
+    assert "| 4 of 10, incl. repeated splits |" in lc
+    assert "is not decided by the stored scores" in lc and "wins 3 of the 7" not in lc
+    assert ("At 6 matches some repeats coincide, and repeats won count each distinct split "
+            "once; at all rows repeats coincide, and repeats won count every repeat (see the "
+            "learning-curve table).") in _eff_line(rt.block_headline(res))
+    # without the file's count a tie is no win, the same rule as the count itself
+    st = rt.curve_stats(results(curve=curve_with_duplicates(tied)), "rows")
+    assert st is not None and st.paired[None][1] == 2 and st.paired_distinct == {None: (2, 7)}
+
+
+def test_setup_total_so_far_only_while_items_are_missing() -> None:
+    cfg = make_config()
+    assert cfg["missing"]
+    assert "*Total so far: " in rt.block_setup_table(results(config=cfg))
+    cfg["missing"] = []
+    text = rt.block_setup_table(results(config=cfg))
+    assert "*Total: " in text and "so far" not in text
+    del cfg["missing"]  # falls back to lomo_metrics.json's list, as the headline does
+    assert "*Total: " in rt.block_setup_table(results(config=cfg))
+    lomo = make_lomo()
+    lomo["missing"] = ["lomo/synced/tabpfn_full: no fold cached"]
+    assert "*Total so far: " in rt.block_setup_table(results(config=cfg, lomo=lomo))
+    assert "Still missing: 1 item(s)" in rt.block_headline(results(config=cfg, lomo=lomo))
 
 
 # ---------------------------------------------------------------------------

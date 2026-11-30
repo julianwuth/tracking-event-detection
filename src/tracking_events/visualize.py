@@ -80,6 +80,7 @@ from matplotlib.patches import Arc, Circle, Patch, Rectangle
 from PIL import Image
 
 from tracking_events.evaluate import match_events_to_predictions
+from tracking_events.models import TABPFN_MAX_CONTEXT
 from tracking_events.schema import (
     CLASS_NAMES,
     EVENT_CLASSES,
@@ -106,8 +107,9 @@ MODEL_COLORS: dict[str, str] = {
 MODEL_LABELS: dict[str, str] = {
     "rules": "Rules",
     "xgboost": "XGBoost",
-    "tabpfn": "TabPFN",
-    "tabpfn_full": "TabPFN, no context cap",
+    # the README's names (readme_tables.model_label); the cap is the configured default
+    "tabpfn": f"TabPFN ({TABPFN_MAX_CONTEXT:,}-row context)",
+    "tabpfn_full": "TabPFN (full context)",
 }
 MODEL_MARKERS: dict[str, str] = {"rules": "s", "xgboost": "D", "tabpfn": "o", "tabpfn_full": "^"}
 CLASS_COLORS: dict[str, str] = {
@@ -865,7 +867,7 @@ def _label_variants_figure(lomo: Mapping[str, Any] | None,
     raw = _variant_models(lomo, "rawclock")
     models = [m for m in MODEL_ORDER if m in raw or (m in syn and m in CORE_MODELS)]
     fig = _new_figure(FIG_WIDTH_IN, 6.9)
-    gs = fig.add_gridspec(2, 3, width_ratios=[1, 1, 1.25], left=0.085, right=0.99, top=0.8,
+    gs = fig.add_gridspec(2, 3, width_ratios=[1, 1, 1.25], left=0.115, right=0.99, top=0.8,
                           bottom=0.25, hspace=0.6, wspace=0.28)
     panels = [("end_to_end", "pass", "(a) End to end: pass F1"),
               ("end_to_end", None, "(b) End to end: macro F1"),
@@ -906,9 +908,11 @@ def _label_variants_figure(lomo: Mapping[str, Any] | None,
         ax.set_xlim(lo, hi)
         ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(5))
         ax.set_xlabel(f"F1 (axis zoomed to {lo:.2f}-{hi:.2f}, not from 0)", fontsize=8.5)
-        ax.set_yticks(ys, [MODEL_LABELS[m] for m in models])
+        # long names broken before the bracket so they fit the margin
+        ax.set_yticks(ys, [MODEL_LABELS[m].replace(" (", "\n(") for m in models])
         ax.set_ylim(-0.6, len(models) - 0.4)
-        ax.tick_params(axis="y", length=0)
+        # model names only on the left panel of each row (same order in both panels)
+        ax.tick_params(axis="y", length=0, labelleft=i % 2 == 0)
     # recall panel
     ax = fig.add_subplot(gs[:, 2])
     ax.set_title("(e) Why two label variants: candidate recall\nat 0.5 s against each label clock",
@@ -1061,9 +1065,11 @@ def _confusion_figure(lomo: Mapping[str, Any] | None, variant: str) -> Figure:
 
 PAIRED_LOMO: tuple[tuple[str, str, str], ...] = (
     # (key in lomo_metrics.json paired block, label, model whose colour marks it)
-    ("tabpfn_minus_xgboost", "TabPFN minus XGBoost", "tabpfn"),
-    ("tabpfn_full_minus_xgboost", "TabPFN without cap minus XGBoost", "tabpfn_full"),
-    ("tabpfn_full_minus_tabpfn", "TabPFN without cap minus TabPFN", "tabpfn_full"),
+    ("tabpfn_minus_xgboost", f"{MODEL_LABELS['tabpfn']} minus XGBoost", "tabpfn"),
+    ("tabpfn_full_minus_xgboost", f"{MODEL_LABELS['tabpfn_full']} minus XGBoost", "tabpfn_full"),
+    # broken over two lines for the width of panel (a)
+    ("tabpfn_full_minus_tabpfn",
+     f"{MODEL_LABELS['tabpfn_full']} minus\n{MODEL_LABELS['tabpfn']}", "tabpfn_full"),
 )
 PAIRED_METRICS: tuple[tuple[str, str], ...] = (
     ("candidate_macro_f1", "candidate macro F1"),
@@ -1137,8 +1143,9 @@ def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str
             block = paired[key]
             if gi:
                 ax_a.axhline(y + 0.5, color=GRID, lw=0.8)
-            header_y = y
-            y -= 1.1  # room for the first row's value label below the group header
+            extra = 0.5 * glabel.count("\n")  # a header broken over lines needs more room
+            header_y = y - extra / 2
+            y -= 1.1 + extra  # room for the first row's value label below the group header
             for mkey, mlabel in PAIRED_METRICS:
                 entry = block.get(mkey)
                 if not entry or entry.get("difference") is None:
@@ -1174,13 +1181,13 @@ def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str
             "lines: bootstrap 95% interval of that difference (both models scored on the same "
             "resampled match halves" + (f", {n_halves} halves" if n_halves else "") + ")."
         )
-        absent = [(k, lab) for k, lab, _ in PAIRED_LOMO if k not in paired]
+        absent = [(k, lab.replace("\n", " ")) for k, lab, _ in PAIRED_LOMO if k not in paired]
         lomo_models = ((lomo or {}).get("variants", {}).get(variant, {}) or {}).get("models") or {}
         no_full = [lab for k, lab in absent
                    if k.startswith("tabpfn_full_") and "tabpfn_full" not in lomo_models]
         other = [lab for _, lab in absent if lab not in no_full]
         if no_full:
-            partial.append("TabPFN without context cap not yet run (not shown in (a): "
+            partial.append(f"{MODEL_LABELS['tabpfn_full']} not yet run (not shown in (a): "
                            + ", ".join(no_full) + ")")
         if other:
             partial.append("no paired result yet, not shown in (a): " + ", ".join(other))
@@ -1252,19 +1259,21 @@ def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str
         if n_max < planned:
             reps = f"{n_min}" if n_min == n_max else f"{n_min}-{n_max}"
             partial.append(f"{cname} curve: {reps} of {planned} planned repeats")
-    ax_b.set_ylabel("TabPFN minus XGBoost, macro F1")
+    ax_b.set_ylabel("Macro F1 difference")
     for ax in (ax_b,):
-        ax.text(0.02, 0.98, "TabPFN better ↑", transform=ax.transAxes, ha="left", va="top",
-                fontsize=8, color=MUTED)
+        # broken over two lines so it stays left of the context-cap line
+        ax.text(0.02, 0.98, f"{MODEL_LABELS['tabpfn']}\nbetter ↑", transform=ax.transAxes,
+                ha="left", va="top", fontsize=8, color=MUTED)
         ax.text(0.02, 0.10, "XGBoost better ↓", transform=ax.transAxes, ha="left", va="bottom",
                 fontsize=8, color=MUTED)
     if cp.empty:
         partial.append("learning-curve paired differences not reported yet")
     else:
         notes.append(
-            "(b), (c) Line: mean over repeats of the per-repeat difference (identical training "
-            "subsets and held-out match for both models); bars: ± 1 std over repeats (none with "
-            "a single repeat); k/n under each point: repeats in which TabPFN scored higher."
+            "(b), (c) Line: mean over repeats of the per-repeat difference "
+            f"{MODEL_LABELS['tabpfn']} minus XGBoost in macro F1 (identical training subsets and "
+            "held-out match for both models); bars: ± 1 std over repeats (none with a single "
+            "repeat); k/n under each point: repeats in which TabPFN scored higher."
         )
         if cap is not None:
             notes.append(f"Shaded: above {_fmt_int(cap)} training rows TabPFN sees a "

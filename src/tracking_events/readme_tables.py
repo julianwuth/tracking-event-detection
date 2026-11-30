@@ -27,6 +27,11 @@ Rules the blocks follow
   The JSON's own ``summary`` / ``paired_tabpfn_minus_xgboost`` entries are quoted
   only where they cover exactly those repeats (same count); otherwise the means and
   differences are computed here from the per-repeat ``rows``.
+* Repeats that coincide (``duplicate_repeats``: identical per-repeat records for every
+  model at one size, e.g. two repeats holding out the same match at the full-data size)
+  are disclosed in a footnote under the learning-curve table, and repeats won are counted
+  on distinct splits there and in the headline (``CurveStats.paired_distinct``). Means and
+  stds stay as stored, over every repeat; the footnote says so.
 * The ``headline`` sentences are chosen by explicit rules (see ``headline_lines``):
   "no clear difference" and "ahead by" are only ever produced from a paired record
   (paired 95% interval contains 0, or not); a pair without a paired record is
@@ -296,6 +301,49 @@ class CurveStats:
         default_factory=dict
     )
     sources: list[str] = field(default_factory=list)
+    # size -> [(repeat, earlier repeat it coincides with)], only sizes with such repeats
+    duplicates: dict[int | None, list[tuple[int, int]]] = field(default_factory=dict)
+    # size -> (TabPFN wins over XGBoost on the distinct splits, or None when the file does not
+    # decide it; number of distinct splits); only sizes in ``duplicates``
+    paired_distinct: dict[int | None, tuple[int | None, int]] = field(default_factory=dict)
+
+
+# Per-repeat fields that describe the run rather than the split or its result. A repeat
+# coincides with an earlier one when every *other* field of its record (held-out match
+# ``test_match``, ``n_test_rows``, training size ``n_train_rows`` / ``n_train_matches`` /
+# ``n_train_rows_requested``, ``seed``, ``model_cache_name`` and every stored score:
+# ``macro_f1``, the four per-class F1s, ``accuracy``) is identical, for every model. The
+# rows do not list the training matches or row ids, so this is the strongest identity the
+# file carries; ``fit_seconds`` is wall time and differs between identical fits.
+RUN_ONLY_FIELDS: frozenset[str] = frozenset({"repeat", "fit_seconds"})
+
+
+def _record_identity(row: Json) -> tuple[tuple[str, str], ...]:
+    return tuple(sorted(
+        (str(k), json.dumps(v, sort_keys=True)) for k, v in row.items() if k not in RUN_ONLY_FIELDS
+    ))
+
+
+def duplicate_repeats(
+    records: Mapping[str, Mapping[int, Json]], repeats: Sequence[int]
+) -> list[tuple[int, int]]:
+    """(repeat, earlier repeat) pairs whose records are identical for every model.
+
+    ``records[model][repeat]`` is the per-repeat record of one curve and size. Each later
+    repeat is paired with the first repeat it coincides with.
+    """
+    models = sorted(records)
+    seen: dict[tuple[tuple[tuple[str, str], ...], ...], int] = {}
+    out: list[tuple[int, int]] = []
+    for rep in sorted(repeats):
+        if not models or any(rep not in records[m] for m in models):
+            continue
+        key = tuple(_record_identity(records[m][rep]) for m in models)
+        if key in seen:
+            out.append((rep, seen[key]))
+        else:
+            seen[key] = rep
+    return out
 
 
 def _mean_std(values: Sequence[float]) -> tuple[float, float | None]:
@@ -375,6 +423,13 @@ def curve_stats(res: Results, curve: str, variant: str = "synced") -> CurveStats
         st.rows_mean[size] = statistics.fmean(
             float(by_model[first][rep][size]["n_train_rows"]) for rep in st.repeats
         )
+        dups = duplicate_repeats(
+            {m: {rep: by_model[m][rep][size] for rep in st.repeats} for m in st.models},
+            st.repeats,
+        )
+        if dups:
+            st.duplicates[size] = dups
+        wins_from_json = False
         if {"tabpfn", "xgboost"} <= set(st.models):
             prec = paired_json.get((curve, size))
             if prec is not None and prec.get("n_repeats") == n and _num(prec.get("diff_mean")) is not None:
@@ -385,6 +440,7 @@ def curve_stats(res: Results, curve: str, variant: str = "synced") -> CurveStats
                     _num(prec.get("diff_std")),
                 )
                 used_paired = True
+                wins_from_json = True
             else:
                 diffs = [
                     float(by_model["tabpfn"][rep][size]["macro_f1"])
@@ -401,6 +457,10 @@ def curve_stats(res: Results, curve: str, variant: str = "synced") -> CurveStats
             ]
             pmean, pstd = _mean_std(pdiffs)
             st.paired_pass[size] = (pmean, sum(d > 0 for d in pdiffs), n, pstd)
+            if dups:
+                st.paired_distinct[size] = _distinct_wins(
+                    by_model, size, st.paired[size][1], n, [d for d, _ in dups], wins_from_json
+                )
     if used_summary or used_paired:
         st.sources.append(
             "macro F1 from the file's `summary` / `paired_tabpfn_minus_xgboost` entries, which "
@@ -410,6 +470,78 @@ def curve_stats(res: Results, curve: str, variant: str = "synced") -> CurveStats
         st.sources.append("macro F1 computed from the per-repeat `rows`")
     st.sources.append("pass F1 computed from the per-repeat `rows`")
     return st
+
+
+def _distinct_wins(
+    by_model: Mapping[str, Mapping[int, Mapping[int | None, Json]]],
+    size: int | None,
+    wins: int,
+    n: int,
+    dropped: Sequence[int],
+    wins_from_json: bool,
+) -> tuple[int | None, int]:
+    """TabPFN wins over XGBoost on the distinct splits of one size, and their number.
+
+    The stored count (``wins`` of ``n``, from ``paired_tabpfn_minus_xgboost`` when
+    ``wins_from_json``, else counted here as ``difference > 0`` on the 4-decimal ``rows``)
+    minus the wins among the ``dropped`` repeats, which repeat an earlier split. The file
+    stores only counts at full precision, so a dropped repeat's outcome is read from the
+    4-decimal ``rows``: rounding preserves order, so a strict difference there is the
+    full-precision outcome, but a tie there does not decide the stored count, and then
+    the wins are None (not derivable).
+    """
+    dropped_wins = 0
+    for rep in dropped:
+        tab = float(by_model["tabpfn"][rep][size]["macro_f1"])
+        xgb = float(by_model["xgboost"][rep][size]["macro_f1"])
+        if tab > xgb:
+            dropped_wins += 1
+        elif tab == xgb and wins_from_json:
+            return None, n - len(dropped)
+    return wins - dropped_wins, n - len(dropped)
+
+
+def split_counts(st: CurveStats, size: int | None) -> tuple[int, int]:
+    """TabPFN wins and number of splits at one size, each distinct split counted once
+    where the file decides it, else every repeat (see ``paired_distinct``)."""
+    distinct = st.paired_distinct.get(size)
+    if distinct is not None and distinct[0] is not None:
+        return distinct[0], distinct[1]
+    return st.paired[size][1], st.paired[size][2]
+
+
+def _int_list(values: Sequence[int]) -> str:
+    return _join([str(v) for v in values])
+
+
+def duplicate_note(st: CurveStats, size: int | None, tab: str) -> str:
+    """One footnote sentence on the coinciding repeats of one size (see ``duplicate_repeats``)."""
+    dups = st.duplicates[size]
+    later, earlier = [d for d, _ in dups], [e for _, e in dups]
+    many = len(dups) > 1
+    subj = f"repeats {_int_list(later)}" if many else f"repeat {later[0]}"
+    obj = f"repeats {_int_list(earlier)}" if many else f"repeat {earlier[0]}"
+    verb = "coincide" if many else "coincides"
+    n = len(st.repeats)
+    n_distinct = n - len(dups)
+    text = (
+        f"At {size_label(st.curve, size)}, {subj} {verb} with {obj}"
+        f"{' respectively' if many else ''} (identical held-out match, training size and "
+        f"stored scores for every model), so this size has {n_distinct} distinct splits"
+    )
+    distinct = st.paired_distinct.get(size)
+    if distinct is not None:
+        if distinct[0] is not None:
+            text += f"; {tab} wins {distinct[0]} of the {distinct[1]} distinct splits"
+        else:
+            text += (f"; whether {tab} wins the repeated "
+                     f"split{'s' if many else ''} is not decided by the stored scores (the "
+                     f"rounded scores tie), so repeats won count all {n} repeats")
+    repeated = f"{len(dups)} repeated splits" if many else "repeated split"
+    return (
+        text + f". The means ± std in that row are over all {n} repeats and so include the "
+        f"{repeated}."
+    )
 
 
 def size_label(curve: str, size: int | None, rows_mean: float | None = None) -> str:
@@ -494,10 +626,11 @@ def _oriented_ci(ci: Any, flip: bool) -> Any:
 
 
 def _metric_group(labels: Sequence[str]) -> str:
-    """'both macro F1s' / 'both pass F1s' for the two levels of one metric, else a list."""
+    """Object of "no clear difference on ...": 'either macro F1' / 'either pass F1' for the
+    two levels of one metric, else the metrics listed ('a', 'a and b', 'a, b and c')."""
     for metric in ("macro F1", "pass F1"):
         if sorted(labels) == sorted(lab for _, lab in PAIRED_METRICS if lab.endswith(metric)):
-            return f"both {metric}s"
+            return f"either {metric}"
     return _join(labels)
 
 
@@ -817,9 +950,27 @@ def _merge_phrases(phrases: Sequence[str]) -> str:
 
 
 def _wins(st: CurveStats, sizes: Sequence[int | None]) -> str:
-    won = sum(st.paired[z][1] for z in sizes)
-    total = sum(st.paired[z][2] for z in sizes)
-    return f"{won} of {total}"
+    """Repeats won over ``sizes``; each distinct split counted once (``split_counts``)."""
+    counts = [split_counts(st, z) for z in sizes]
+    return f"{sum(c[0] for c in counts)} of {sum(c[1] for c in counts)}"
+
+
+def _distinct_clause(usable: Sequence[CurveStats]) -> str:
+    """Says where repeats coincide and how the repeats-won counts treat them ('' if nowhere)."""
+    counted = [size_label(s.curve, z) for s in usable for z in s.sizes
+               if s.paired_distinct.get(z, (None, 0))[0] is not None]
+    undecided = [size_label(s.curve, z) for s in usable for z in s.sizes
+                 if z in s.paired_distinct and s.paired_distinct[z][0] is None]
+    parts = []
+    if counted:
+        parts.append(f"At {_join(counted)} some repeats coincide, and repeats won count each "
+                     "distinct split once")
+    if undecided:
+        parts.append(f"{'at' if counted else 'At'} {_join(undecided)} repeats coincide, and "
+                     "repeats won count every repeat")
+    if not parts:
+        return ""
+    return " " + "; ".join(parts) + " (see the learning-curve table)."
 
 
 def _sizes_list(curve: str, sizes: Sequence[int | None], all_sizes: Sequence[int | None]) -> str:
@@ -931,8 +1082,18 @@ def data_efficiency_line(stats: Sequence[CurveStats], cap: int) -> str:
                    "while XGBoost sees every row.")
     return (
         f"- **Data efficiency (learning curves, candidate level, {rep_txt}):** "
-        f"{_macro_sentence(usable, tab)} {_pass_sentence(usable)} {cap_txt}"
+        f"{_macro_sentence(usable, tab)}{_distinct_clause(usable)} {_pass_sentence(usable)} "
+        f"{cap_txt}"
     )
+
+
+def missing_items(res: Results) -> list[Any]:
+    """Items of the planned run the result files list as missing (``run_config.json``'s
+    ``missing``, else ``lomo_metrics.json``'s); empty when the run is complete."""
+    missing = _get(res.get("config"), "missing")
+    if missing is None:
+        missing = _get(res.get("lomo"), "missing", default=[])
+    return list(missing or [])
 
 
 def headline_lines(res: Results) -> list[str]:
@@ -941,9 +1102,7 @@ def headline_lines(res: Results) -> list[str]:
     lines: list[str] = []
     vb = lomo_variant(res, "synced")
     gen = _get(res.get("config"), "generated_at")
-    missing = _get(res.get("config"), "missing")
-    if missing is None:
-        missing = _get(res.get("lomo"), "missing", default=[])
+    missing = missing_items(res)
     status = f"*Result files generated {gen}." if gen else "*Result files: no `run_config.json` yet."
     status += " Brackets: bootstrap 95% intervals over match halves."
     if missing:
@@ -1237,7 +1396,13 @@ def block_learning_curve_table(res: Results) -> str:
             if both:
                 d, wins, n, dstd = st.paired[s]
                 cells.append(fmt_signed(d) + (f" ± {fmt(dstd, 3)}" if dstd is not None else ""))
-                cells.append(f"{wins} of {n}")
+                distinct = st.paired_distinct.get(s)
+                if distinct is None:
+                    cells.append(f"{wins} of {n}")
+                elif distinct[0] is None:
+                    cells.append(f"{wins} of {n}, incl. repeated splits")
+                else:
+                    cells.append(f"{distinct[0]} of {distinct[1]} distinct")
             for m in ms:
                 mean, std = st.pass_f1[(m, s)]
                 cells.append(fmt(mean, 3) + (f" ± {fmt(std, 3)}" if std is not None else ""))
@@ -1255,6 +1420,11 @@ def block_learning_curve_table(res: Results) -> str:
             + ".*"
         )
         out.append("")
+        if st.duplicates:
+            out.append("*Repeated splits. " + " ".join(
+                duplicate_note(st, s, tab) for s in st.sizes if s in st.duplicates
+            ) + "*")
+            out.append("")
         if curve == "rows":
             out.append(
                 f"*Beyond {cap:,} training rows TabPFN is fitted on a class-stratified "
@@ -1846,7 +2016,8 @@ def block_setup_table(res: Results) -> str:
     out += table(["Stage", "Wall time", "Runs", "Last finished (UTC)"], trows, "lrrl")
     total = sum(float(_get(times, s, "total_seconds", default=0) or 0) for s in stages)
     out.append("")
-    out.append(f"*Total so far: {fmt_seconds(total)}. Results generated {cfg.get('generated_at')}.*")
+    lead = "Total so far" if missing_items(res) else "Total"
+    out.append(f"*{lead}: {fmt_seconds(total)}. Results generated {cfg.get('generated_at')}.*")
     return "\n".join(out)
 
 
