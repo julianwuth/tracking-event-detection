@@ -103,8 +103,16 @@ tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
   (d) the percentile bootstrap over 14 match halves under-covers slightly
   (about 0.91 for a nominal 0.95 in the reviewer's check), so intervals are
   approximate.
-- **P1 data layer: built** (review pending at the time of writing). All 7
-  matches cached (1,002,644 frames, 10,964 events; see `results/data_summary.md`).
+- **P1 data layer: PASS** on first review. All 7 matches cached (1,002,644
+  frames, 10,964 events; see `results/data_summary.md`). Reviewer verified
+  coordinates, orientation (171/171 shots in the attacking half), time base,
+  period reassignment (all 191 moved events checked against raw wall-clock
+  times) and cache reproducibility against raw kloppy objects and the raw XML.
+  One medium finding, on wording only: the time-sync diagnostic is per match and
+  hides per-half offsets (corrected in finding 4 below). Open, non-blocking:
+  (a) `python -m tracking_events.data --matches X` without `--results-dir`
+  overwrites the tracked summary with a partial table; (b) three half-time
+  substitution events lie outside the frame range (harmless for scoring).
 
 ## Findings from P1 that change the plan
 
@@ -114,17 +122,22 @@ tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
    itself is left as written. `schema.MATCH_IDS` is authoritative.
 2. **Open question answered: yes.** Every tracking frame carries an in-play
    flag (Sportec `BallStatus`); 48-59% of frames per match are in play. Events
-   carry no ball state of their own (kloppy hardcodes it). `ball_owning_team`
+   carry no independent ball state (kloppy sets it itself: alive, or dead on the
+   synthetic `ball_out` events it creates). `ball_owning_team`
    is never missing because kloppy maps "not home" to away, one more reason not
    to use it as a feature.
 3. **Risk signal "too few shots" triggered:** 171 shots across the 7 matches
    (21-27 per match), under the ~200 threshold. Fallback used: shots are
    reported with wide intervals and pass detection is the headline class.
-4. **Risk signal "event timestamps drift" likely triggered:** at pass events
-   the passer is a median 2-5.6 m from the ball in the tracking, and two
-   matches (J03WPY, J03WMX) show a constant lag of about -1 s between the event
-   clock and the tracking clock. P3 estimates a per-half offset and applies the
-   plan's fallback if the matching rate stays under 80%.
+4. **Risk signal "event timestamps drift" triggered:** at pass events the
+   passer is a median 2-5.6 m from the ball in the tracking. The event clock is
+   offset from the tracking clock by -1.2 s to +1.2 s depending on the match
+   *half* (e.g. J03WOH: -0.2 s in the first half, +1.2 s in the second), and the
+   offset drifts by up to about 0.9 s within a half (reviewer's recomputation;
+   per-match averages hide this, so the per-match sync table in
+   `results/data_summary.md` understates it). The schema's "same clock" holds
+   only to about +-1.2 s before alignment. P3 estimates the offset per half and
+   applies the plan's fallback if the matching rate stays under 80%.
 5. **kloppy assigns late-entered events to the wrong period** (13-41 events per
    match with t far outside the period). The data layer re-derives the period
    from the wall clock. Not in the plan; without it those events cannot match.
