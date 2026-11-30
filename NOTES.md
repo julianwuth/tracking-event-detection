@@ -33,8 +33,11 @@ more than 10 minutes". Measured on this machine (30 features, 4 classes):
 | --- | --- | --- |
 | 1,000 | 1,000 | 32 s |
 | 3,000 | 3,000 | 108 s |
+| 10,000 | 3,000 | 287 s (while another job was running) |
 
-Signal not triggered; the 1,000-row / 3-repeat fallback is not used.
+Signal not triggered; the 1,000-row / 3-repeat fallback is not used. Cost is
+roughly linear, about 20 ms per (train + test) row, so the budget for P5 is set
+from the real row counts once P3 has produced them.
 
 **Secrets and caches.** TabPFN weights live in `/root/.cache/tabpfn/` (outside
 the repo). `.gitignore` covers `data/`, `*.safetensors`, `*.ckpt`, `.cache/`,
