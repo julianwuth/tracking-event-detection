@@ -299,3 +299,14 @@ encode code-level changes, so clear `results/cache/` after changing model code;
 (e) `logs/p5_timing.log` was produced on the pre-freeze dataset and must not be
 quoted. The package's own acceptance check (all folds scored, learning curve
 complete) is confirmed when the run finishes.
+
+**P6 visualisation: PASS** on first review (commit 1111878; 26 tests). The
+reviewer read the plotted artists programmatically and compared 281 values with
+the result files (0 mismatches), confirmed partial results are labelled rather
+than filled in, re-derived the clip window with an independent implementation
+of the selection rule (labels and tracking only, never predictions; J03WOY,
+second half, 76:39-76:55) and confirmed the clip shows out-of-sample TabPFN
+predictions. Low-severity polish sent back to the builder (one wrong footnote
+about the "other" clock, error bars hidden behind markers, caption counts) plus
+a new paired-difference figure, because 0-1 axes hide TabPFN-vs-XGBoost gaps of
+about 0.02. Figures are regenerated from the final result files at the end.
