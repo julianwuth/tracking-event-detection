@@ -58,7 +58,7 @@ Each repeat holds out one match and draws nested training subsets from the other
 
 ![Animated pitch: a passage of a held-out match with labelled events as rings and TabPFN's detected events as filled dots, plus a timeline](figures/detected_events.gif)
 
-Out-of-sample TabPFN predictions on a match the model never saw in training. The passage was chosen by a fixed rule from the labels and the tracking only, never from the predictions: the shot window with the most labelled passes and the ball mostly in play (see `select_clip_window` in [`visualize.py`](src/tracking_events/visualize.py)). A still frame is in [`figures/detected_events_still.png`](figures/detected_events_still.png).
+Out-of-sample predictions of TabPFN (3,000-row context) on a match held out of its training. The passage was chosen by a fixed rule from the labels and the tracking only, never from the predictions: the shot window with the most labelled passes and the ball mostly in play (see `select_clip_window` in [`visualize.py`](src/tracking_events/visualize.py)). A still frame is in [`figures/detected_events_still.png`](figures/detected_events_still.png).
 
 ## What to take from it, and what not to
 
@@ -252,8 +252,10 @@ Most frequent disagreements (true class: XGBoost / TabPFN, rows):
 - no event: no event / pass, 70
 - pass: no event / pass, 64
 
-- Only XGBoost right: rows differ most from the average candidate in `ball_z` (+1.18 sd), `n_players_within_3m` (+1.06 sd), `n_opponents_within_5m` (+0.88 sd), `nearest_opponent_dist` (-0.71 sd).
-- Only TabPFN right: rows differ most from the average candidate in `n_players_within_3m` (+0.86 sd), `ball_z` (+0.86 sd), `n_opponents_within_5m` (+0.77 sd), `same_team_nearest_1s` (-0.70 sd).
+Rows only one model gets right, compared with all candidates (group mean minus overall mean, in overall standard deviations, sd):
+
+- Only XGBoost right: `ball_z` (+1.18 sd), `n_players_within_3m` (+1.06 sd), `n_opponents_within_5m` (+0.88 sd), `nearest_opponent_dist` (-0.71 sd).
+- Only TabPFN right: `n_players_within_3m` (+0.86 sd), `ball_z` (+0.86 sd), `n_opponents_within_5m` (+0.77 sd), `same_team_nearest_1s` (-0.70 sd).
 
 <!-- END GENERATED: error_analysis -->
 

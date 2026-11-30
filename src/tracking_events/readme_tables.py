@@ -452,6 +452,11 @@ def _paired_verdict(rec: Any) -> str | None:
     return "a" if d > 0 else "b"
 
 
+# paired block key -> (first model, second model): difference = first minus second
+PAIRED_MODELS: dict[str, tuple[str, str]] = {
+    "tabpfn_minus_xgboost": ("tabpfn", "xgboost"),
+    "tabpfn_full_minus_tabpfn": ("tabpfn_full", "tabpfn"),
+}
 PAIR_SHORT: dict[str, tuple[str, str]] = {
     "tabpfn_minus_xgboost": ("TabPFN", "XGBoost"),
     "tabpfn_full_minus_tabpfn": ("full context", "capped"),
@@ -578,14 +583,20 @@ def headline_lines(res: Results) -> list[str]:
     else:
         name, m = best
         f1 = _class_f1(m, "end_to_end", "pass")[0]
+        # The best model plus every model directly paired with it (a paired block exists)
+        # whose 95% interval on end-to-end pass F1 contains 0.
         names = [name]
-        pair_txt = ""
-        other = {"tabpfn": "xgboost", "xgboost": "tabpfn"}.get(name)
-        if other is not None and model_state(vb, other)[0] == "complete":
-            verdict = _paired_verdict(_get(vb, "paired", "tabpfn_minus_xgboost", "end_to_end_pass_f1"))
-            if verdict == "none":
+        for key, (a, b) in PAIRED_MODELS.items():
+            other = b if a == name else a if b == name else None
+            if other is None or model_state(vb, other)[0] != "complete":
+                continue
+            if _paired_verdict(_get(vb, "paired", key, "end_to_end_pass_f1")) == "none":
                 names.append(other)
-                pair_txt = "; the paired interval of their difference contains 0"
+        pair_txt = ""
+        if len(names) == 2:
+            pair_txt = "; the paired interval of their difference contains 0"
+        elif len(names) > 2:
+            pair_txt = f"; the paired interval of each difference to {model_label(name, cap)} contains 0"
         models = [model_state(vb, n)[1] for n in names]
         e2e = _join([fmt_val_ci(*_class_f1(mm, "end_to_end", "pass")) for mm in models if mm])
         cand = _join([fmt_val_ci(*_class_f1(mm, "candidate", "pass")) for mm in models if mm])
@@ -596,7 +607,8 @@ def headline_lines(res: Results) -> list[str]:
             rules_txt = f"; the rule baseline reaches {fmt(_class_f1(rules, 'end_to_end', 'pass')[0])}"
         lines.append(
             f"- **Passes are detected {_quality_word(float(f1))}.** End to end, "
-            + ("the highest-scoring model, " if len(names) == 1 else "the two highest-scoring models, ")
+            + ("the highest-scoring model, " if len(names) == 1
+               else f"the {'two' if len(names) == 2 else 'three'} highest-scoring models, ")
             + f"{who}, find{'s' if len(names) == 1 else ''} labelled passes within "
             f"{fmt(tol, 1)} s with F1 {e2e} (leave-one-match-out, bootstrap 95% intervals in "
             f"brackets{pair_txt}); candidate-level pass F1 {cand}{rules_txt}."
@@ -826,7 +838,8 @@ def block_learning_curve_table(res: Results) -> str:
             continue
         out.append(
             f"**{title}** ({len(st.repeats)} of {st.planned} planned repeats, the repeats complete "
-            f"for every model shown; candidate level, `synced` labels; mean ± std over repeats):"
+            f"for every model shown; candidate level, `synced` labels; "
+            + ("mean ± std over repeats):" if len(st.repeats) > 1 else "a single repeat, no spread):")
         )
         out.append("")
         ms = st.models
@@ -1108,11 +1121,17 @@ def block_error_analysis(res: Results) -> str:
             )
         out.append("")
     shift = err.get("feature_shift", {})
+    if any(shift.get(g) for g in ("only_xgboost_right", "only_tabpfn_right")):
+        out.append(
+            "Rows only one model gets right, compared with all candidates (group mean minus "
+            "overall mean, in overall standard deviations, sd):"
+        )
+        out.append("")
     for g, lab in (("only_xgboost_right", "Only XGBoost right"), ("only_tabpfn_right", "Only TabPFN right")):
         feats = (shift.get(g) or [])[:4]
         if feats:
             txt = ", ".join(f"`{f['feature']}` ({fmt_signed(f['std_diff'], 2)} sd)" for f in feats)
-            out.append(f"- {lab}: rows differ most from the average candidate in {txt}.")
+            out.append(f"- {lab}: {txt}.")
     return "\n".join(out).rstrip()
 
 
