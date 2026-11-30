@@ -55,6 +55,7 @@ import importlib.metadata
 import json
 import logging
 import math
+import os
 import platform
 import sys
 import time
@@ -257,10 +258,12 @@ class GuardedFitPredict:
         self.n_fits = 0
         self.seconds: list[float] = []
 
-    def __call__(self, X_train: pd.DataFrame, y_train: np.ndarray, X_test: pd.DataFrame) -> np.ndarray:
+    def __call__(
+        self, X_train: pd.DataFrame, y_train: np.ndarray, X_test: pd.DataFrame
+    ) -> np.ndarray:
         for X in (X_train, X_test):
             cols = list(X.columns)
-            assert cols == list(FEATURE_NAMES), f"model input columns differ from FEATURE_NAMES: {cols}"
+            assert cols == list(FEATURE_NAMES), f"model input is not FEATURE_NAMES: {cols}"
             bad = [c for c in cols if c.startswith("cand_") or c in (*KEY_COLUMNS, LABEL_COL)]
             assert not bad, f"forbidden columns reached the model: {bad}"
         model = mdl.make_model(self.name, self.cfg.seed, tabpfn_max_context=self.cfg.tabpfn_cap)
@@ -312,7 +315,8 @@ def _lomo_cache_dir(cfg: Config, variant: str) -> Path:
 
 def _lomo_fingerprint(table: pd.DataFrame) -> str:
     """The harness's fingerprint of a LOMO table (``evaluate.lomo_predict``)."""
-    return evaluate._fingerprint(table.reset_index(drop=True), [*KEY_COLUMNS, LABEL_COL, *FEATURE_NAMES])
+    cols = [*KEY_COLUMNS, LABEL_COL, *FEATURE_NAMES]
+    return evaluate._fingerprint(table.reset_index(drop=True), cols)
 
 
 def _valid_cached_folds(
@@ -420,13 +424,30 @@ def _cached_curve_rows(
         return []
     fp = _curve_fingerprint(data.table, path)
     cname = cache_name(cfg, name)
-    cache = evaluate._CurveCache(path)
     rows = [
-        r for r in cache.rows.values()
+        r for r in _read_curve_cache(path).values()
         if r["model"] == cname and r["curve"] == curve and int(r["seed"]) == cfg.seed
         and r.get("fingerprint") == fp
     ]
     return sorted(rows, key=lambda r: (int(r["repeat"]), _size_sort(r, curve)))
+
+
+def _read_curve_cache(path: Path) -> dict[tuple[Any, ...], dict[str, Any]]:
+    """Rows of a learning-curve cache file, keyed like the harness keys them.
+
+    Read-only (unlike ``evaluate._CurveCache``, which rewrites a file with a
+    broken last line), so a report can run while another process appends.
+    """
+    rows: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for line in path.read_text().splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+            rows[evaluate._CurveCache.key_of(row)] = row
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            continue  # a half-written last line
+    return rows
 
 
 def _size_of(row: dict[str, Any], curve: str) -> int | None:
@@ -445,9 +466,8 @@ def run_curve(cfg: Config, data: VariantData, curve: str, names: Sequence[str], 
     ordered = sorted(names, key=lambda n: COST_RANK.get(n, 99))
     guards: dict[str, GuardedFitPredict] = {}
     for name in ordered:
-        have = {
-            (int(r["repeat"]), _size_of(r, curve)) for r in _cached_curve_rows(cfg, data, curve, name)
-        }
+        cached = _cached_curve_rows(cfg, data, curve, name)
+        have = {(int(r["repeat"]), _size_of(r, curve)) for r in cached}
         pending = sum(
             (r, s) not in have for r in range(cfg.repeats) for s in sizes
         )
@@ -456,7 +476,9 @@ def run_curve(cfg: Config, data: VariantData, curve: str, names: Sequence[str], 
             f"{cfg.repeats * len(sizes) - pending} points cached, {pending} to fit"
         )
         guards[name] = GuardedFitPredict(cfg, name, stage, pending)
-    runner = evaluate.learning_curve_by_rows if curve == "rows" else evaluate.learning_curve_by_matches
+    runner = (
+        evaluate.learning_curve_by_rows if curve == "rows" else evaluate.learning_curve_by_matches
+    )
     size_kw = "n_train_rows" if curve == "rows" else "n_train_matches"
     for repeat in range(cfg.repeats):
         for name in ordered:
@@ -497,7 +519,7 @@ def _jsonable(obj: Any) -> Any:
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(_jsonable(payload), indent=1, allow_nan=False) + "\n")
     tmp.replace(path)
 
@@ -508,7 +530,10 @@ HALF = ["match_id", "period_id"]
 
 def _confusion_units(preds: pd.DataFrame, prefix: str) -> pd.DataFrame:
     """One row per match half with the half's confusion counts (columns prefix + 'c<i*K+j>')."""
-    code = preds[LABEL_COL].to_numpy().astype(np.int64) * K + preds["pred"].to_numpy().astype(np.int64)
+    code = (
+        preds[LABEL_COL].to_numpy().astype(np.int64) * K
+        + preds["pred"].to_numpy().astype(np.int64)
+    )
     df = preds[HALF].assign(_code=code)
     counts = df.groupby([*HALF, "_code"]).size().unstack("_code", fill_value=0)
     counts = counts.reindex(columns=range(K * K), fill_value=0)
@@ -666,7 +691,8 @@ def _model_result(cfg: Config, data: VariantData, name: str) -> ModelResult | No
                 continue
             if rec.get("fingerprint") == fp:
                 infos[m] = rec.get("info")
-    return ModelResult(name, cname, preds, outcomes, done, [m for m in all_ids if m not in done], infos)
+    not_done = [m for m in all_ids if m not in done]
+    return ModelResult(name, cname, preds, outcomes, done, not_done, infos)
 
 
 def _model_block(cfg: Config, data: VariantData, res: ModelResult) -> dict[str, Any]:
@@ -868,7 +894,8 @@ def _curve_report(
                 got = _cached_curve_rows(cfg, data, curve, name)
                 if variant == "synced" and len(got) < planned:
                     missing.append(
-                        f"curve_{curve}/{variant}/{name}: {planned - len(got)} of {planned} points missing"
+                        f"curve_{curve}/{variant}/{name}: "
+                        f"{planned - len(got)} of {planned} points missing"
                     )
                 for r in got:
                     rec = {k: r.get(k) for k in evaluate.LEARNING_CURVE_COLUMNS}
@@ -985,7 +1012,10 @@ def _error_report(
     examples: dict[str, Any] = {}
     for g, mask in groups.items():
         pos = np.flatnonzero(mask)
-        pick = np.sort(rng.choice(pos, size=min(N_EXAMPLES, pos.size), replace=False)) if pos.size else []
+        pick = (
+            np.sort(rng.choice(pos, size=min(N_EXAMPLES, pos.size), replace=False))
+            if pos.size else []
+        )
         examples[g] = [
             {
                 **{k: merged.at[i, k] for k in keys},

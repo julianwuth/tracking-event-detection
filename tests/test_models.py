@@ -5,6 +5,8 @@ the rest of the TabPFN behaviour is tested with a fake ``TabPFNClassifier``.
 """
 from __future__ import annotations
 
+from typing import ClassVar
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -56,7 +58,7 @@ def check_proba(p: np.ndarray, n: int) -> None:
 
 
 class FakeTabPFN:
-    calls: list[dict] = []
+    calls: ClassVar[list[dict]] = []
 
     def __init__(self, **kwargs) -> None:
         self.kwargs = kwargs
@@ -128,7 +130,7 @@ def test_tabpfn_shape_and_classes_with_fake(case: str, fake_tabpfn) -> None:
         assert np.all(p[:, 1] == 1.0)
     else:
         # columns come back in CLASS_NAMES order: the fake's j-th column is classes_[j]
-        raw = FakeTabPFN(**{}).fit(X.to_numpy(), y).predict_proba(feature_matrix(Xt).to_numpy())
+        raw = FakeTabPFN().fit(X.to_numpy(), y).predict_proba(feature_matrix(Xt).to_numpy())
         np.testing.assert_allclose(p[:, present], raw)
 
 
@@ -178,13 +180,15 @@ def test_tabpfn_real_edge_cases_and_determinism() -> None:
     y = labels_with({0: 70, 1: 48, 3: 2})
     X = make_features(y)
     X["ball_alive"] = 1.0
-    Xt = make_features(labels_with({0: 10, 1: 10, 2: 5, 3: 5}, seed=3), seed=3)
+    yt = labels_with({0: 10, 1: 10, 2: 5, 3: 5}, seed=3)
+    Xt = make_features(yt, seed=3)
     p1 = make_model("tabpfn", 0).fit(X, y).predict_proba(Xt)
     p2 = make_model("tabpfn", 0).fit(X, y).predict_proba(Xt)
     check_proba(p1, len(Xt))
     assert np.all(p1[:, 2] == 0.0)
     np.testing.assert_allclose(p1, p2, atol=1e-6)
-    assert (p1.argmax(axis=1)[:10] == 0).mean() > 0.5  # learned something
+    seen = np.isin(yt, [0, 1])
+    assert (p1.argmax(axis=1)[seen] == yt[seen]).mean() > 0.8  # learned something
 
 
 def test_tabpfn_real_cap() -> None:
