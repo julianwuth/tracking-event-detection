@@ -79,6 +79,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Arc, Circle, Patch, Rectangle
 from PIL import Image
 
+from tracking_events import readme_tables
 from tracking_events.evaluate import match_events_to_predictions
 from tracking_events.models import TABPFN_MAX_CONTEXT
 from tracking_events.schema import (
@@ -646,6 +647,9 @@ def _learning_curve_figure(curve: Mapping[str, Any] | None, variant: str) -> Fig
         (f"Shaded: above {_fmt_int(cap)} training rows TabPFN is fitted on a class-stratified "
          f"{_fmt_int(cap)}-row subsample (CPU limit), while XGBoost and the rules see every row."
          if show_cap else ""),
+        (f"At {_join_words(same)} some repeats coincide (identical held-out match, training "
+         "size and stored scores); lines and bands include every repeat."
+         if (same := coinciding_sizes(curve, variant)) else ""),
         *_partial_line(
             sel.notes if not pts.empty else
             [f"learning-curve stages not reported yet (0 of {planned} planned repeats)"]
@@ -1085,6 +1089,34 @@ def _symmetric_limit(values: Sequence[float], floor: float = 0.02) -> float:
     return math.ceil(m * 100) / 100
 
 
+def _join_words(items: Sequence[str]) -> str:
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def curve_split_counts(curve: Mapping[str, Any] | None, variant: str = "synced"
+                       ) -> dict[str, dict[int, readme_tables.SplitCounts]]:
+    """Repeats won per curve and size key (``_ALL`` for all rows), from the README generator
+    (``readme_tables.curve_split_counts``), so the figure and the table cannot disagree."""
+    out: dict[str, dict[int, readme_tables.SplitCounts]] = {}
+    for cname in ("rows", "matches"):
+        counts = readme_tables.curve_split_counts(dict(curve), cname, variant) if curve else {}
+        out[cname] = {(_ALL if s is None else int(s)): c for s, c in counts.items()}
+    return out
+
+
+def coinciding_sizes(curve: Mapping[str, Any] | None, variant: str = "synced") -> list[str]:
+    """Size labels ('all rows', '6 matches') at which some repeats coincide (identical
+    per-repeat records for every model; ``readme_tables.duplicate_repeats``)."""
+    if not curve:
+        return []
+    out = []
+    for cname in ("rows", "matches"):
+        dups = readme_tables.curve_coinciding_repeats(dict(curve), cname, variant)
+        out += [readme_tables.size_label(cname, s) for s in dups]
+    return out
+
+
 def curve_paired_points(curve: Mapping[str, Any] | None, variant: str = "synced"
                         ) -> pd.DataFrame:
     """``paired_tabpfn_minus_xgboost`` of ``learning_curve.json`` as stored, one row per point."""
@@ -1196,6 +1228,7 @@ def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str
 
     # (b), (c) learning-curve paired differences
     cp = curve_paired_points(curve, variant)
+    split_counts = curve_split_counts(curve, variant)
     pts = learning_curve_points(curve, variant)
     cap = (curve or {}).get("tabpfn_context_cap")
     planned = max(int((curve or {}).get("repeats_planned") or 0), PLAN_REPEATS)
@@ -1251,8 +1284,14 @@ def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str
                                vertical=True, color=color, lw=1.3,
                                cap=(r.x * 0.06 if cname == "rows" else 0.08),
                                gid=f"ci:curve:{cname}:{r.size_key}")
-            ax.text(r.x, -lim * 0.93, f"{int(r.n_tabpfn_wins)}/{int(r.n_repeats)}",
-                    ha="center", va="bottom", fontsize=7.5, color=MUTED)
+            # the README table's count: each distinct split once where repeats coincide
+            sc = split_counts[cname].get(int(r.size_key))
+            if sc is not None and sc.n_repeats == int(r.n_repeats):
+                won, n = sc.wins, sc.n
+            else:
+                won, n = int(r.n_tabpfn_wins), int(r.n_repeats)
+            ax.text(r.x, -lim * 0.93, f"{won}/{n}", ha="center", va="bottom", fontsize=7.5,
+                    color=MUTED, gid=f"wins:{cname}:{int(r.size_key)}")
         ax.plot(sub["x"], sub["diff_mean"], color=color, marker=MODEL_MARKERS["tabpfn"], ms=5,
                 lw=1.6, zorder=3, gid="model:tabpfn")
         n_min, n_max = int(sub["n_repeats"].min()), int(sub["n_repeats"].max())
@@ -1275,6 +1314,18 @@ def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str
             "held-out match for both models); bars: ± 1 std over repeats (none with a single "
             "repeat); k/n under each point: repeats in which TabPFN scored higher."
         )
+        coincide = [(readme_tables.size_label(cn, None if k == _ALL else k), c)
+                    for cn in ("rows", "matches") for k, c in split_counts[cn].items()
+                    if c.n_coinciding]
+        decided = [lab for lab, c in coincide if c.decided]
+        undecided = [lab for lab, c in coincide if not c.decided]
+        if decided:
+            notes.append(f"At {_join_words(decided)} some repeats coincide (identical held-out "
+                         "match, training size and stored scores): k/n there counts each "
+                         "distinct split once, while line and bars stay over all stored repeats.")
+        if undecided:
+            notes.append(f"At {_join_words(undecided)} some repeats coincide, and the stored "
+                         "scores do not decide their outcome: k/n there counts every repeat.")
         if cap is not None:
             notes.append(f"Shaded: above {_fmt_int(cap)} training rows TabPFN sees a "
                          f"class-stratified {_fmt_int(cap)}-row subsample; XGBoost sees every row.")

@@ -636,3 +636,52 @@ def test_model_labels_are_the_readme_names() -> None:
         assert vz.MODEL_LABELS[m] == rt.model_label(m)
     for _, label, _ in vz.PAIRED_LOMO:
         assert "without cap" not in label and "no context cap" not in label
+
+
+def _curve_with_coinciding_repeats() -> dict[str, Any]:
+    """10 repeats; at all rows and 6 matches repeats 7, 8, 9 repeat 0, 1, 2 exactly."""
+    curve = make_curve(repeats=10)
+    rows = curve["variants"]["synced"]["rows"]
+    idx = {(r["model"], r["curve"], r["size"], r["repeat"]): r for r in rows}
+    for cname, size in (("rows", None), ("matches", 6)):
+        for later, earlier in ((7, 0), (8, 1), (9, 2)):
+            for m in ("rules", "xgboost", "tabpfn"):
+                rec = dict(idx[(m, cname, size, earlier)], repeat=later, fit_seconds=3.0)
+                idx[(m, cname, size, later)].clear()
+                idx[(m, cname, size, later)].update(rec)
+    return curve
+
+
+def _win_labels(fig: Figure) -> dict[str, str]:
+    return {t.get_gid(): t.get_text() for ax in fig.axes for t in ax.texts
+            if (t.get_gid() or "").startswith("wins:")}
+
+
+@pytest.mark.parametrize("coinciding", [True, False])
+def test_paired_difference_wins_match_the_readme_table(coinciding: bool) -> None:
+    from tracking_events import readme_tables as rt
+
+    curve = _curve_with_coinciding_repeats() if coinciding else make_curve(repeats=10)
+    fig = vz.paired_difference_figure(make_lomo(), curve)
+    labels = _win_labels(fig)
+    assert len(labels) == 11
+    expected = {}
+    for cname in ("rows", "matches"):
+        for size, sc in rt.curve_split_counts(curve, cname).items():
+            key = -1 if size is None else size
+            expected[f"wins:{cname}:{key}"] = f"{sc.wins}/{sc.n}"
+            assert sc.n == (7 if coinciding and size in (None, 6) else 10)
+    assert labels == expected
+    text = " ".join(vz.figure_text(fig).split())
+    lc_text = " ".join(vz.figure_text(vz.learning_curve_figure(curve)).split())
+    if coinciding:
+        assert labels["wins:rows:-1"].endswith("/7") and labels["wins:matches:6"].endswith("/7")
+        assert labels["wins:rows:3000"].endswith("/10")
+        assert ("At all rows and 6 matches some repeats coincide (identical held-out match, "
+                "training size and stored scores): k/n there counts each distinct split once") \
+            in text
+        assert "At all rows and 6 matches some repeats coincide" in lc_text
+        assert "lines and bands include every repeat" in lc_text
+    else:
+        assert set(labels.values()) == {"5/10"}  # the stored counts
+        assert "coincide" not in text and "coincide" not in lc_text

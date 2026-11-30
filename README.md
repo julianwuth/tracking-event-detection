@@ -221,7 +221,7 @@ Per class, primary `synced` labels (tolerance 0.5 s), pooled over the held-out m
 
 ![Leave-one-match-out F1 per class with bootstrap intervals, candidate level and end to end, for Rules, XGBoost and TabPFN](figures/results_overview.png)
 
-![Paired differences TabPFN minus XGBoost: leave-one-match-out with bootstrap intervals, and per learning-curve size with repeats won](figures/paired_difference.png)
+![Paired differences TabPFN minus XGBoost: leave-one-match-out with bootstrap intervals, and per learning-curve size with repeats won, each distinct split counted once where repeats coincide](figures/paired_difference.png)
 
 #### Paired differences
 

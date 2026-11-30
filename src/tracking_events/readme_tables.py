@@ -510,6 +510,45 @@ def split_counts(st: CurveStats, size: int | None) -> tuple[int, int]:
     return st.paired[size][1], st.paired[size][2]
 
 
+@dataclass(frozen=True)
+class SplitCounts:
+    """TabPFN vs XGBoost repeats won at one learning-curve size, as the README table shows it."""
+
+    wins: int  # each distinct split once where the file decides it (``split_counts``)
+    n: int  # splits counted in ``wins``
+    n_repeats: int  # repeats behind the stored means (all of them, coinciding ones included)
+    n_coinciding: int  # repeats that repeat an earlier split (0: none)
+    decided: bool  # False: coinciding repeats whose outcome the stored scores do not decide
+
+
+def curve_split_counts(
+    curve_json: Json | None, curve: str, variant: str = "synced"
+) -> dict[int | None, SplitCounts]:
+    """Per size of one curve of ``learning_curve.json``: the repeats-won counts of the README's
+    learning-curve table (same repeats, same duplicate rule), for figures to reuse."""
+    st = curve_stats(Results({"curve": curve_json}), curve, variant)
+    if st is None:
+        return {}
+    out: dict[int | None, SplitCounts] = {}
+    for size, rec in st.paired.items():
+        wins, n = split_counts(st, size)
+        distinct = st.paired_distinct.get(size)
+        out[size] = SplitCounts(
+            wins=wins, n=n, n_repeats=rec[2], n_coinciding=len(st.duplicates.get(size, [])),
+            decided=distinct is None or distinct[0] is not None,
+        )
+    return out
+
+
+def curve_coinciding_repeats(
+    curve_json: Json | None, curve: str, variant: str = "synced"
+) -> dict[int | None, list[tuple[int, int]]]:
+    """Per size of one curve: (repeat, earlier repeat it coincides with), as in the README's
+    learning-curve footnote; sizes without coinciding repeats are left out."""
+    st = curve_stats(Results({"curve": curve_json}), curve, variant)
+    return {} if st is None else {s: list(d) for s, d in st.duplicates.items()}
+
+
 def _int_list(values: Sequence[int]) -> str:
     return _join([str(v) for v in values])
 
