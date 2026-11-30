@@ -129,6 +129,33 @@ tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
   `features.py` docstring about how many rows the caps touch are slightly lower
   than the reviewer measured (e.g. 0.6% stated vs up to 0.71% measured for the
   acceleration cap); do not quote them in the README.
+- **P3 candidates and labels: PASS** on first review (commit 213b1b9, 41
+  tests). Reviewer confirmed: candidates never read events or the possession
+  flag and depend only on tracking within +-2 s; the dataset's only
+  label-derived columns are `label, label_name, event_id, event_dt`; every
+  reported number reproduces from the data files; a rebuild is byte-identical.
+  Synchronisation validated independently: the named player is the nearest
+  player to the ball at the synchronised time for 98.4% of passes (63.2% at the
+  offset-corrected time); 40 of 40 hand-read timelines correct; estimated
+  mis-assignment under 1%. Low-severity fixes sent back before the dataset is
+  frozen (two distinct passes lost in the co-timed merge, stale docstrings, two
+  test gaps). **Caveats the README must carry** (reviewer's list): (a) recall
+  against synchronised times is high partly by construction; the 95% target is
+  met only there (pass+shot 95.1%; shots alone 81.3%), not on any
+  detector-independent clock (67.8% at 0.5 s, 88.8% at 1.0 s); (b) labels use
+  each match's own event times and player ids plus tracking, never as model
+  inputs; (c) in the primary variant "other" events stay on the noisy clock,
+  55.8% of them get no candidate and the class is very weak, so the primary
+  variant is effectively a pass/shot benchmark and macro F1 is dragged down by
+  it; (d) about 9% of passes and 26% of shots could not be synchronised;
+  (e) the two variants use different tolerances and are not directly
+  comparable; (f) candidate and synchronisation thresholds were chosen with all
+  7 matches in view (rule-based, touching neither features nor models);
+  (g) "kick recall" is measured only on kicks the synchronisation found.
+  Not done (open suggestions): a shot-specific clock offset (shots are logged
+  about 0.8 s differently from passes); dropping the ~217 unsynchronised
+  passes/shots that still match a candidate by time (about 3.6% of pass rows,
+  probably on a wrong touch).
 
 ## Findings from P1 that change the plan
 
