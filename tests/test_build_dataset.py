@@ -87,16 +87,68 @@ def test_build_match_table_synthetic() -> None:
     assert (matched["period_id"].to_numpy() == per.loc[matched["event_id"]].to_numpy()).all()
 
 
+def test_build_match_table_variants_and_tolerance_defaults() -> None:
+    m = _synthetic_match()
+    t_sync, ev_sync = B.build_match_table(m, with_features=False, label_clock="synced")
+    t_raw, ev_raw = B.build_match_table(m, with_features=False, label_clock="rawclock")
+    # same candidates; only label columns may differ
+    B._assert_same_base({"synced": t_sync, "rawclock": t_raw})
+    for ev in (ev_sync, ev_raw):
+        for c in (
+            "match_id",
+            "event_id",
+            "period_id",
+            "t",
+            "label_name",
+            "t_raw",
+            "t_aligned",
+            "sync_shift_s",
+            "synced",
+        ):
+            assert c in ev.columns
+    assert not ev_raw["synced"].any() and (ev_raw["t"] == ev_raw["t_aligned"]).all()
+    # the 5.1 s passes are logged 0.1 s after the kick at 5.0 s: synced moves them
+    assert ev_sync["synced"].any()
+    # default tolerances: 0.5 s synced, 1.0 s rawclock
+    assert B.VARIANT_TOLERANCE_S == {"synced": 0.5, "rawclock": 1.0}
+    assert (t_sync["event_dt"].dropna().abs() <= 0.5 + 1e-6).all()
+    assert t_sync["event_id"].notna().sum() == 4  # all four synced passes labelled
+    with pytest.raises(ValueError):
+        B.build_match_table(m, with_features=False, label_clock="nope")
+
+
+def test_assert_same_base_detects_differences() -> None:
+    a = pd.DataFrame(
+        {
+            "t": [1.0, 2.0],
+            "cand_x": [1, 2],
+            "label": [0, 1],
+            "label_name": ["no_event", "pass"],
+            "event_id": [None, "e"],
+            "event_dt": [np.nan, 0.1],
+        }
+    )
+    b = a.copy()
+    b["label"] = [1, 0]  # labels may differ
+    B._assert_same_base({"synced": a, "rawclock": b})
+    c = a.copy()
+    c["cand_x"] = [1, 3]
+    with pytest.raises(AssertionError):
+        B._assert_same_base({"synced": a, "rawclock": c})
+
+
 def test_process_match_report_synthetic() -> None:
-    table, _ev, rep = B.process_match(_synthetic_match(), with_features=False, sweep=True)
-    assert rep["n_candidates"] == len(table)
+    tables, evs, rep = B.process_match(_synthetic_match(), with_features=False, sweep=True)
+    assert set(tables) == set(evs) == {"synced", "rawclock"}
+    assert rep["n_candidates"] == len(tables["synced"]) == len(tables["rawclock"])
     al = pd.DataFrame(rep["recall"]["aligned"])
     row = al[(al["tolerance_s"] == 0.5) & (al["label_name"] == "pass+shot")].iloc[0]
     assert row["n_events"] == 4 and row["n_matched"] == 4
-    assert rep["sweep"][0]["n_candidates"] == len(table)
-    summary = B.summarise([rep], 0.5, B.CandidateConfig())
+    assert rep["sweep"][0]["n_candidates"] == len(tables["synced"])
+    summary = B.summarise([rep], B.CandidateConfig())
     md = B.render_markdown(summary)
-    assert "Candidate recall" in md and "Tolerance decision rule" in md
+    assert "Candidate recall" in md and "Label variants" in md and "by construction" in md
+    assert summary["variants"]["sync"]["counts"]["pass"]["n"] == 4
 
 
 @pytest.mark.skipif(not Path("data/J03WN1/frames.parquet").exists(), reason="cache missing")
@@ -104,16 +156,22 @@ def test_integration_real_match() -> None:
     from tracking_events.data import load_match
 
     m = load_match("J03WN1")
-    table, ev = B.build_match_table(m, tolerance_s=0.5, with_features=False)
-    assert list(table.columns[:4]) == list(KEY_COLUMNS)
-    assert table["label"].between(0, len(CLASS_NAMES) - 1).all()
-    assert table["frame_idx"].is_unique
-    assert 1000 <= len(table) <= 5000
-    matched = table.dropna(subset=["event_id"])
-    assert matched["event_id"].is_unique
-    ev_t = ev.set_index("event_id")["t"]
-    dt = matched["t"].to_numpy() - ev_t.loc[matched["event_id"]].to_numpy()
-    assert np.all(np.abs(dt) <= 0.5 + 1e-6)
-    np.testing.assert_allclose(dt, matched["event_dt"].to_numpy())
-    assert set(ev["label_name"]) <= {"pass", "shot", "other"}
-    assert {"t_raw", "frame_idx", "event_type"} <= set(ev.columns)
+    for clock, tol in (("synced", 0.5), ("rawclock", 1.0)):
+        table, ev = B.build_match_table(m, with_features=False, label_clock=clock)
+        assert list(table.columns[:4]) == list(KEY_COLUMNS)
+        assert table["label"].between(0, len(CLASS_NAMES) - 1).all()
+        assert table["frame_idx"].is_unique
+        assert 1000 <= len(table) <= 5000
+        matched = table.dropna(subset=["event_id"])
+        assert matched["event_id"].is_unique
+        ev_t = ev.set_index("event_id")["t"]
+        dt = matched["t"].to_numpy() - ev_t.loc[matched["event_id"]].to_numpy()
+        assert np.all(np.abs(dt) <= tol + 1e-6)
+        np.testing.assert_allclose(dt, matched["event_dt"].to_numpy())
+        assert set(ev["label_name"]) <= {"pass", "shot", "other"}
+        assert {"t_raw", "t_aligned", "sync_shift_s", "synced", "frame_idx"} <= set(ev.columns)
+        # synchronised events never collide on one kick
+        s = ev[ev["synced"]]
+        assert not s.duplicated(["period_id", "frame_idx"]).any()
+        # only passes and shots move
+        assert set(s["label_name"]) <= {"pass", "shot"}

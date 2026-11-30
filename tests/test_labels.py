@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from tracking_events import labels as L
-from tracking_events.schema import CLASS_TO_INT, EVENT_CLASSES, FPS, MATCH_IDS
+from tracking_events.schema import CLASS_TO_INT, EVENT_CLASSES, FPS, MATCH_IDS, MatchData
 
 
 def cands(times: list[float], period: int | list[int] = 1) -> pd.DataFrame:
@@ -236,3 +236,210 @@ def test_offset_at() -> None:
     spec = {1: 0.5, 2: (np.array([0.0, 100.0]), np.array([-1.0, 1.0]))}
     got = L.offset_at(spec, np.array([1, 2, 2, 2, 3]), np.array([5.0, 0.0, 50.0, 500.0, 1.0]))
     assert list(got) == pytest.approx([0.5, -1.0, 0.0, 1.0, 0.0])
+
+
+# --------------------------------------------------------------------------- synchronisation
+
+SYN_N = 500  # frames per period (20 s)
+
+
+def _sync_match(ball_periods: list[np.ndarray], players_periods: list[np.ndarray]) -> MatchData:
+    """MatchData from per-period ball paths (n, 2) and player positions (n, n_players, 2)."""
+    frames = []
+    for p, b in enumerate(ball_periods, start=1):
+        frames.append(
+            pd.DataFrame(
+                {
+                    "period_id": p,
+                    "t": np.arange(len(b)) / FPS,
+                    "ball_x": b[:, 0],
+                    "ball_y": b[:, 1],
+                    "ball_z": 0.0,
+                    "ball_alive": True,
+                    "ball_owning_team": "home",
+                }
+            )
+        )
+    fr = pd.concat(frames, ignore_index=True)
+    fr.insert(0, "frame_idx", np.arange(len(fr)))
+    pxy = np.concatenate(players_periods).astype(np.float32)
+    return MatchData(
+        match_id="SYN",
+        frames=fr,
+        player_xy=pxy,
+        player_ids=("P0", "P1"),
+        player_team=np.array(["home", "away"]),
+        events=pd.DataFrame(),
+        meta={},
+    )
+
+
+def _path(vel_changes: dict[int, tuple[float, float]], n: int = SYN_N) -> np.ndarray:
+    vel = np.zeros((n, 2))
+    for f in sorted(vel_changes):
+        vel[f:] = vel_changes[f]
+    return np.vstack([np.zeros((1, 2)), np.cumsum(vel[:-1] / FPS, axis=0)])
+
+
+def _sync_events(
+    rows: list[tuple[str, int, float, str, str]], frames: pd.DataFrame
+) -> pd.DataFrame:
+    """Aligned labelled events from (event_id, period, t, label_name, player_id)."""
+    ev = pd.DataFrame(rows, columns=["event_id", "period_id", "t", "label_name", "player_id"])
+    raw = pd.DataFrame(
+        {
+            "event_id": ev["event_id"],
+            "period_id": ev["period_id"],
+            "t": ev["t"],
+            "frame_idx": 0,
+            "event_type": ev["label_name"].map(
+                {"pass": "pass", "shot": "shot", "other": "TacklingGame"}
+            ),
+            "team": "home",
+            "player_id": ev["player_id"],
+            "x": np.nan,
+            "y": np.nan,
+            "result": None,
+            "set_piece_type": None,
+        }
+    )
+    return L.labelled_events(raw, "SYN", None, frames)
+
+
+def _one_kick_match(kick_frame: int = 125, kicker: int = 0) -> MatchData:
+    """Ball at rest, kicked at kick_frame (10 m/s along +x) by player `kicker`; the other
+    player stands 20 m away."""
+    ball = _path({kick_frame: (10.0, 0.0), kick_frame + 75: (0.0, 0.0)})
+    p = np.zeros((SYN_N, 2, 2))
+    p[:, kicker] = ball[kick_frame] - [0.4, 0.0]
+    p[:, 1 - kicker] = ball[kick_frame] + [0.0, 20.0]
+    return _sync_match([ball], [p])
+
+
+def test_sync_moves_late_event_onto_kick() -> None:
+    m = _one_kick_match(125)
+    ev = _sync_events([("e0", 1, 125 / FPS + 1.2, "pass", "P0")], m.frames)
+    out = L.synchronise_events(ev, m)
+    r = out.iloc[0]
+    assert bool(r["synced"])
+    assert abs(r["frame_idx"] - 125) <= 1
+    assert r["t"] == pytest.approx(r["frame_idx"] / FPS)
+    assert r["t_aligned"] == pytest.approx(125 / FPS + 1.2)
+    assert r["sync_shift_s"] == pytest.approx(r["t"] - r["t_aligned"])
+    assert r["t_raw"] == pytest.approx(125 / FPS + 1.2)
+    for c in ("match_id", "event_id", "period_id", "t", "t_raw", "t_aligned", "sync_shift_s"):
+        assert c in out.columns
+
+
+def test_sync_ignores_kick_by_other_player_and_other_class() -> None:
+    m = _one_kick_match(125, kicker=1)  # P1 kicks, P0 is 20 m away
+    ev = _sync_events([("e0", 1, 5.4, "pass", "P0"), ("e1", 1, 5.6, "other", "P1")], m.frames)
+    out = L.synchronise_events(ev, m).set_index("event_id")
+    assert not out["synced"].any()
+    assert out.loc["e0", "t"] == pytest.approx(5.4) and out.loc["e0", "sync_shift_s"] == 0.0
+    assert out.loc["e1", "t"] == pytest.approx(5.6)
+
+
+def test_sync_no_kick_keeps_time() -> None:
+    ball = _path({})  # ball never moves
+    p = np.zeros((SYN_N, 2, 2))
+    p[:, 1] = [30.0, 0.0]
+    m = _sync_match([ball], [p])
+    ev = _sync_events(
+        [("e0", 1, 7.0, "shot", "P0"), ("e1", 1, 9.0, "pass", "NOT_TRACKED")], m.frames
+    )
+    out = L.synchronise_events(ev, m)
+    assert not out["synced"].any()
+    assert list(out["t"]) == pytest.approx([7.0, 9.0])
+    assert (out["sync_shift_s"] == 0.0).all()
+
+
+def test_sync_two_passes_same_player_two_kicks() -> None:
+    # kick 1 at frame 125 (+x), kick 2 at frame 162 (redirect to +y) by the same player,
+    # who stands at the ball for each kick
+    ball = _path({125: (10.0, 0.0), 162: (0.0, 10.0), 240: (0.0, 0.0)})
+    p = np.zeros((SYN_N, 2, 2))
+    p[:144, 0] = ball[125] - [0.3, 0.0]
+    p[144:, 0] = ball[162] + [0.3, 0.0]
+    p[:, 1] = [-30.0, 30.0]
+    m = _sync_match([ball], [p])
+    k1, k2 = 125 / FPS, 162 / FPS
+    # both logged 1.2 s late: the first event's nearest kick is the second kick
+    ev = _sync_events(
+        [("a", 1, k1 + 1.2, "pass", "P0"), ("b", 1, k2 + 1.2, "pass", "P0")], m.frames
+    )
+    out = L.synchronise_events(ev, m).set_index("event_id")
+    assert out["synced"].all()
+    assert abs(out.loc["a", "frame_idx"] - 125) <= 1
+    assert abs(out.loc["b", "frame_idx"] - 162) <= 1
+    assert out["frame_idx"].is_unique
+
+
+def test_sync_one_kick_two_players_moves_only_one() -> None:
+    m = _one_kick_match(125)
+    pxy = m.player_xy.copy()
+    pxy[:, 1] = pxy[:, 0] + np.array([0.0, 0.5], dtype=np.float32)  # P1 also at the ball
+    m2 = MatchData(m.match_id, m.frames, pxy, m.player_ids, m.player_team, m.events, m.meta)
+    ev = _sync_events(
+        [("e0", 1, 125 / FPS + 0.3, "pass", "P0"), ("e1", 1, 125 / FPS + 1.0, "pass", "P1")],
+        m2.frames,
+    )
+    out = L.synchronise_events(ev, m2).set_index("event_id")
+    assert bool(out.loc["e0", "synced"]) and not bool(out.loc["e1", "synced"])
+    assert out.loc["e1", "t"] == pytest.approx(125 / FPS + 1.0)
+
+
+def test_sync_never_crosses_period_boundary() -> None:
+    still = _path({})
+    p1 = np.zeros((SYN_N, 2, 2))
+    p1[:, 1] = [30.0, 0.0]
+    kicked = _path({125: (10.0, 0.0), 200: (0.0, 0.0)})
+    p2 = np.zeros((SYN_N, 2, 2))
+    p2[:, 0] = kicked[125] - [0.3, 0.0]
+    p2[:, 1] = [30.0, 0.0]
+    m = _sync_match([still, kicked], [p1, p2])
+    # an event in period 1 at the period-relative time of the period-2 kick
+    ev = _sync_events(
+        [("p1", 1, 125 / FPS + 0.5, "pass", "P0"), ("p2", 2, 125 / FPS + 0.5, "pass", "P0")],
+        m.frames,
+    )
+    out = L.synchronise_events(ev, m).set_index("event_id")
+    assert not bool(out.loc["p1", "synced"])
+    assert out.loc["p1", "t"] == pytest.approx(125 / FPS + 0.5)
+    assert bool(out.loc["p2", "synced"])
+    assert out.loc["p2", "frame_idx"] >= SYN_N  # a period-2 frame
+
+
+def test_sync_has_no_access_to_candidates(monkeypatch: pytest.MonkeyPatch) -> None:
+    import inspect
+
+    import tracking_events.candidates as C
+
+    assert list(inspect.signature(L.synchronise_events).parameters) == [
+        "events",
+        "match",
+        "window_s",
+    ]
+    m = _one_kick_match(125)
+    ev = _sync_events([("e0", 1, 125 / FPS + 1.2, "pass", "P0")], m.frames)
+    before = L.synchronise_events(ev, m)
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise AssertionError("candidate detector used")
+
+    monkeypatch.setattr(C, "find_candidates", boom)
+    monkeypatch.setattr(C, "ball_kinematics", boom)
+    after = L.synchronise_events(ev, m)
+    pd.testing.assert_frame_equal(before, after)
+    src = inspect.getsource(L)
+    assert (
+        "tracking_events.candidates" not in src
+        and "cand_" not in src.split("def synchronise_events")[1].split("def ")[0]
+    )
+
+
+def test_labelled_events_sync_columns_default() -> None:
+    ev = raw_events([1.0, 2.0], ["pass", "TacklingGame"])
+    out = L.labelled_events(ev, "SYN", {1: 0.5})
+    assert list(out["t_aligned"]) == pytest.approx(list(out["t"]))
+    assert (out["sync_shift_s"] == 0.0).all() and not out["synced"].any()

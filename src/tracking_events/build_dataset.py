@@ -3,20 +3,27 @@
     python -m tracking_events.build_dataset [--matches J03WPY,J03WMX] [--tolerance 0.5]
                                             [--no-features] [--no-sweep]
 
-Per match: ``load_match`` -> ``find_candidates`` -> ``estimate_time_offsets`` (per period,
-player-aware) -> ``labelled_events`` -> ``label_candidates`` -> ``features.build_features``
-(only when P4's features are available). Writes
+Per match: ``load_match`` -> ``find_candidates`` -> ``features.build_features`` (only when
+P4's features are available) -> ``estimate_time_offsets`` (per period, player-aware) ->
+``labelled_events`` -> two label variants -> ``label_candidates``:
 
-* ``data/dataset.parquet``: one row per candidate (KEY_COLUMNS, label, label_name,
-  event_id, event_dt, cand_* diagnostics, feature columns when available);
-* ``data/events_labelled.parquet``: every scoring event on the aligned tracking clock;
+* **synced** (primary, tolerance ``SYNCED_TOLERANCE_S`` = 0.5 s): after the per-period
+  offset, each pass and shot is moved onto the kick of its own player in the tracking
+  (``labels.synchronise_events``); "other" events stay on the aligned clock.
+* **rawclock** (PLAN-literal fallback, tolerance ``RAWCLOCK_TOLERANCE_S`` = 1.0 s):
+  per-period offset only.
+
+Both variants share the same candidate rows, ``cand_*`` and feature columns; only
+``label``, ``label_name``, ``event_id`` and ``event_dt`` differ. Writes
+
+* ``data/dataset.parquet`` / ``data/events_labelled.parquet``: synced variant;
+* ``data/dataset_rawclock.parquet`` / ``data/events_labelled_rawclock.parquet``: rawclock;
 * ``results/candidate_recall.json`` and ``results/candidate_recall.md``: candidate recall
   before / after clock alignment, one-to-one label matching rate, offsets, label
   distribution, the threshold trade-off and an analysis of the misses.
 
-Diagnostics that are NOT used for the labels (reported so the coordinator can decide):
-a slowly varying offset (``estimate_local_offsets``), and per-event snapping of each
-event to its own player's kick (``labels.snap_event_times``).
+Diagnostics that are NOT used for the labels: a slowly varying offset
+(``estimate_local_offsets``), a time-only offset and the per-10-minute offset profile.
 """
 
 from __future__ import annotations
@@ -46,7 +53,20 @@ LOG_PATH = Path("logs/p3_build_dataset.log")
 TOLERANCES: tuple[float, ...] = (0.25, 0.5, 1.0)
 MATCHING_TOLERANCES: tuple[float, ...] = (0.5, 1.0)
 REPORT_CLASSES: tuple[str, ...] = ("pass", "shot", "pass+shot", "other", "all")
-SNAP_WINDOW_S = 3.0
+SYNC_WINDOW_S = L.SYNC_WINDOW_S
+
+SYNCED = "synced"
+RAWCLOCK = "rawclock"
+LABEL_CLOCKS: tuple[str, ...] = (SYNCED, RAWCLOCK)
+SYNCED_TOLERANCE_S: float = TOLERANCE_S  # 0.5 s, primary
+RAWCLOCK_TOLERANCE_S: float = 1.0  # PLAN fallback "widen the tolerance to 1 s"
+VARIANT_TOLERANCE_S: dict[str, float] = {SYNCED: SYNCED_TOLERANCE_S, RAWCLOCK: RAWCLOCK_TOLERANCE_S}
+OFFSET_TOLERANCE_S: float = TOLERANCE_S  # used to estimate the per-period offsets (both)
+VARIANT_FILES: dict[str, tuple[str, str]] = {
+    SYNCED: ("dataset.parquet", "events_labelled.parquet"),
+    RAWCLOCK: ("dataset_rawclock.parquet", "events_labelled_rawclock.parquet"),
+}
+LABEL_COLUMNS: tuple[str, ...] = ("label", "label_name", "event_id", "event_dt")
 OFFSET_CHUNK_S = 600.0
 LOCAL_HALF_WINDOW_S = 300.0
 
@@ -97,32 +117,58 @@ def _add_features(match: MatchData, table: pd.DataFrame) -> tuple[pd.DataFrame, 
     return pd.concat([table, feats.set_axis(table.index)], axis=1), True
 
 
-def _label_and_events(
-    match: MatchData, cand: pd.DataFrame, tolerance_s: float
-) -> tuple[pd.DataFrame, pd.DataFrame, dict[int, float]]:
-    offsets = L.estimate_time_offsets(cand, match.events, tolerance_s, match=match)
-    ev = L.labelled_events(match.events, match.match_id, offsets, match.frames)
-    table = L.label_candidates(cand, ev, tolerance_s)
-    return table, ev, offsets
+def _check_clock(label_clock: str) -> None:
+    if label_clock not in LABEL_CLOCKS:
+        raise ValueError(f"label_clock must be one of {LABEL_CLOCKS}, got {label_clock!r}")
+
+
+def variant_events(
+    match: MatchData, cand: pd.DataFrame
+) -> tuple[dict[str, pd.DataFrame], dict[int, float]]:
+    """Scoring events of both label variants, and the per-period offsets they share.
+
+    rawclock: per-period offset (estimated from candidates, player-aware). synced: the same
+    events, then passes and shots moved onto their own player's kick by
+    ``labels.synchronise_events``, which reads only the events and the tracking.
+    """
+    offsets = L.estimate_time_offsets(cand, match.events, OFFSET_TOLERANCE_S, match=match)
+    aligned = L.labelled_events(match.events, match.match_id, offsets, match.frames)
+    synced = L.synchronise_events(aligned, match)
+    return {SYNCED: synced, RAWCLOCK: aligned}, offsets
+
+
+def _assert_same_base(tables: dict[str, pd.DataFrame]) -> None:
+    """Variants must share rows, order, cand_* and feature columns; only labels differ."""
+    base = None
+    for t in tables.values():
+        cur = t.drop(columns=list(LABEL_COLUMNS))
+        if base is None:
+            base = cur
+        else:
+            pd.testing.assert_frame_equal(base, cur, check_exact=True)
 
 
 def build_match_table(
     match: MatchData,
     config: CandidateConfig | None = None,
-    tolerance_s: float = TOLERANCE_S,
+    tolerance_s: float | None = None,
     with_features: bool = True,
+    label_clock: str = SYNCED,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(candidate table, labelled events) for one match.
+    """(candidate table, labelled events) for one match and one label variant.
 
-    The candidate table has KEY_COLUMNS, the cand_* diagnostics, label, label_name,
-    event_id, event_dt and, if ``with_features`` and P4's features are available, the
-    feature columns. Labelled events are on the tracking clock (per-period offsets).
+    ``label_clock`` is "synced" (default) or "rawclock"; ``tolerance_s=None`` means the
+    variant's default (``VARIANT_TOLERANCE_S``: 0.5 / 1.0 s). The candidate table has
+    KEY_COLUMNS, the cand_* diagnostics, the feature columns (if ``with_features`` and P4's
+    features are available) and label, label_name, event_id, event_dt.
     """
+    _check_clock(label_clock)
+    tol = VARIANT_TOLERANCE_S[label_clock] if tolerance_s is None else float(tolerance_s)
     cand = find_candidates(match, config)
-    table, ev, _ = _label_and_events(match, cand, tolerance_s)
-    if with_features:
-        table, _ = _add_features(match, table)
-    return table, ev
+    base = _add_features(match, cand)[0] if with_features else cand
+    evs, _ = variant_events(match, cand)
+    ev = evs[label_clock]
+    return L.label_candidates(base, ev, tol), ev
 
 
 def _recall_rows(
@@ -206,7 +252,7 @@ def _restart_rows(match: MatchData, cand: pd.DataFrame, ev: pd.DataFrame) -> lis
 
 
 def _miss_analysis(
-    match: MatchData, cand: pd.DataFrame, ev: pd.DataFrame, snapped: pd.DataFrame, tol: float
+    match: MatchData, cand: pd.DataFrame, ev: pd.DataFrame, synced: pd.DataFrame, tol: float
 ) -> list[dict[str, Any]]:
     """One row per pass/shot event without a candidate within tol (aligned clock)."""
     ps = ev[ev["label_name"].isin(["pass", "shot"])]
@@ -220,8 +266,8 @@ def _miss_analysis(
     if len(miss) == 0:
         return []
     miss["nearest_cand_s"] = d[d > tol + 1e-6]
-    sn = snapped.set_index("event_id")
-    miss["kick_found"] = miss["event_id"].map(sn["snapped"]).fillna(False).astype(bool)
+    sn = synced.set_index("event_id")
+    miss["kick_found"] = miss["event_id"].map(sn["synced"]).fillna(False).astype(bool)
     miss["kick_t"] = miss["event_id"].map(sn["t"]).astype(np.float64)
     kick_d = L._nearest_abs_dt(
         cand["period_id"].to_numpy(),
@@ -289,55 +335,116 @@ def _clock_crossfit(
     return rows
 
 
+def _variant_agreement(
+    tables: dict[str, pd.DataFrame], evs: dict[str, pd.DataFrame]
+) -> dict[str, int]:
+    """Where do the two variants put the label of the same synchronised pass / shot?"""
+    sy = evs[SYNCED]
+    ids = sy.loc[sy["synced"] & sy["label_name"].isin(["pass", "shot"]), "event_id"]
+    s_tab = tables[SYNCED].dropna(subset=["event_id"]).set_index("event_id")
+    r_tab = tables[RAWCLOCK].dropna(subset=["event_id"]).set_index("event_id")
+    out = {
+        "n_synced_pass_shot": len(ids),
+        "n_matched_synced": 0,
+        "same_candidate": 0,
+        "other_candidate_within_0.5s": 0,
+        "other_candidate_beyond_0.5s": 0,
+        "no_candidate_in_rawclock": 0,
+        "n_matched_rawclock_only": 0,
+    }
+    for e in ids:
+        in_s, in_r = e in s_tab.index, e in r_tab.index
+        if not in_s:
+            out["n_matched_rawclock_only"] += int(in_r)
+            continue
+        out["n_matched_synced"] += 1
+        if not in_r:
+            out["no_candidate_in_rawclock"] += 1
+            continue
+        fs, fr_ = int(s_tab.at[e, "frame_idx"]), int(r_tab.at[e, "frame_idx"])
+        dt = abs(float(s_tab.at[e, "t"]) - float(r_tab.at[e, "t"]))
+        if fs == fr_:
+            out["same_candidate"] += 1
+        elif dt <= 0.5 + 1e-6:
+            out["other_candidate_within_0.5s"] += 1
+        else:
+            out["other_candidate_beyond_0.5s"] += 1
+    return out
+
+
+def _event_location_check(match: MatchData, evs: dict[str, pd.DataFrame]) -> dict[str, Any]:
+    """Distance between an event's annotated (x, y) and the tracked ball at its frame.
+
+    An independent check of the synchronisation (the event coordinates are not used by it):
+    for synchronised passes and shots, before (aligned clock) and after the move.
+    """
+    xy = match.events.set_index("event_id")[["x", "y"]]
+    ball = match.frames[["ball_x", "ball_y"]].to_numpy(dtype=np.float64)
+    sy = evs[SYNCED]
+    sel = sy[sy["synced"] & sy["label_name"].isin(["pass", "shot"])]
+    al = evs[RAWCLOCK].set_index("event_id")["frame_idx"]
+    e_xy = xy.reindex(sel["event_id"]).to_numpy(dtype=np.float64)
+    ok = np.isfinite(e_xy).all(axis=1)
+    d_after = np.hypot(*(ball[sel["frame_idx"].to_numpy()] - e_xy).T)[ok]
+    d_before = np.hypot(*(ball[al.loc[sel["event_id"]].to_numpy()] - e_xy).T)[ok]
+    return {
+        "n": int(ok.sum()),
+        "dist_aligned": [float(x) for x in d_before],
+        "dist_synced": [float(x) for x in d_after],
+    }
+
+
 def process_match(
     match: MatchData,
     config: CandidateConfig | None = None,
-    tolerance_s: float = TOLERANCE_S,
     with_features: bool = True,
     sweep: bool = True,
-) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
-    """build_match_table plus the report entries for one match."""
+    tolerances: dict[str, float] | None = None,
+) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame], dict[str, Any]]:
+    """Both variants' candidate tables and events, plus the report entries for one match.
+
+    ``tolerances`` overrides the variants' labelling tolerances (``VARIANT_TOLERANCE_S``).
+    """
+    tols = VARIANT_TOLERANCE_S | (tolerances or {})
     t0 = time.time()
     cfg = config or CandidateConfig()
     mid = match.match_id
     cand = find_candidates(match, cfg)
     t_cand = time.time() - t0
-    table, ev, offsets = _label_and_events(match, cand, tolerance_s)
-    features_added = False
-    if with_features:
-        table, features_added = _add_features(match, table)
+    base, features_added = _add_features(match, cand) if with_features else (cand, False)
+    evs, offsets = variant_events(match, cand)
+    tables = {v: L.label_candidates(base, evs[v], tols[v]) for v in LABEL_CLOCKS}
+    _assert_same_base(tables)
+    ev = evs[RAWCLOCK]  # aligned clock
+    synced = evs[SYNCED]
+    tol0 = OFFSET_TOLERANCE_S
 
     ev_raw = L.labelled_events(match.events, mid, None, match.frames)
     n_scoring_all = int(L.event_classes(match.events).notna().sum())
     n_scoring_unmerged = len(L.labelled_events(match.events, mid, None, match.frames, -1))
 
     # clock diagnostics
-    off_time = L.estimate_time_offsets(cand, match.events, tolerance_s)
-    off_match = L.estimate_time_offsets(
-        cand, match.events, tolerance_s, match=match, per_period=False
-    )
-    profile = L.offset_profile(cand, match.events, tolerance_s, OFFSET_CHUNK_S, match=match)
-    local = L.estimate_local_offsets(
-        cand, match.events, tolerance_s, LOCAL_HALF_WINDOW_S, match=match
-    )
+    off_time = L.estimate_time_offsets(cand, match.events, tol0)
+    off_match = L.estimate_time_offsets(cand, match.events, tol0, match=match, per_period=False)
+    profile = L.offset_profile(cand, match.events, tol0, OFFSET_CHUNK_S, match=match)
+    local = L.estimate_local_offsets(cand, match.events, tol0, LOCAL_HALF_WINDOW_S, match=match)
     ev_local = L.labelled_events(match.events, mid, local, match.frames)
     ev_time = L.labelled_events(match.events, mid, off_time, match.frames)
-    snapped = L.snap_event_times(ev, match, window_s=SNAP_WINDOW_S)
 
     recall = {
         "raw": _recall_rows(cand, ev_raw, TOLERANCES),
         "aligned": _recall_rows(cand, ev, TOLERANCES),
         "diag_aligned_time_only": _recall_rows(cand, ev_time, TOLERANCES),
         "diag_local_offset": _recall_rows(cand, ev_local, TOLERANCES),
-        "diag_snapped": _recall_rows(cand, snapped, TOLERANCES),
+        SYNCED: _recall_rows(cand, synced, TOLERANCES),
     }
     matching = {
         "raw": _matching_rows(cand, ev_raw, MATCHING_TOLERANCES),
         "aligned": _matching_rows(cand, ev, MATCHING_TOLERANCES),
-        "diag_snapped": _matching_rows(cand, snapped, MATCHING_TOLERANCES),
+        SYNCED: _matching_rows(cand, synced, MATCHING_TOLERANCES),
     }
-    ps_snapped = snapped[snapped["label_name"].isin(["pass", "shot"])]
-    kick = snapped[snapped["snapped"] & snapped["label_name"].isin(["pass", "shot"])]
+    ps_sync = synced[synced["label_name"].isin(["pass", "shot"])]
+    kick = ps_sync[ps_sync["synced"]]
 
     sweep_rows = []
     if sweep:
@@ -359,7 +466,10 @@ def process_match(
         "match_id": mid,
         "n_frames": match.n_frames,
         "n_candidates": len(cand),
-        "candidates_per_label": {k: int(v) for k, v in table["label_name"].value_counts().items()},
+        "candidates_per_label": {
+            v: {k: int(n) for k, n in tables[v]["label_name"].value_counts().items()}
+            for v in LABEL_CLOCKS
+        },
         "events_per_type": {
             k: int(v) for k, v in match.events["event_type"].value_counts().items()
         },
@@ -377,17 +487,25 @@ def process_match(
         },
         "recall": recall,
         "matching": matching,
-        "snap_share_pass_shot": float(ps_snapped["snapped"].mean()) if len(ps_snapped) else 0.0,
-        "snap_dt_median_s": float(kick["snap_dt"].median()) if len(kick) else 0.0,
+        "sync_counts": {
+            c: {
+                "n": int((ps_sync["label_name"] == c).sum()),
+                "n_synced": int(((ps_sync["label_name"] == c) & ps_sync["synced"]).sum()),
+            }
+            for c in ("pass", "shot")
+        },
+        "sync_abs_shifts": [float(x) for x in kick["sync_shift_s"].abs()],
+        "variant_agreement": _variant_agreement(tables, evs),
+        "event_location": _event_location_check(match, evs),
         "sweep": sweep_rows,
-        "clock_crossfit": _clock_crossfit(match, cand, tolerance_s),
-        "misses": _miss_analysis(match, cand, ev, snapped, tolerance_s),
+        "clock_crossfit": _clock_crossfit(match, cand, tol0),
+        "misses": _miss_analysis(match, cand, ev, synced, tol0),
         "restarts": _restart_rows(match, cand, ev),
         "features_added": features_added,
         "seconds_candidates": round(t_cand, 2),
         "seconds_total": round(time.time() - t0, 2),
     }
-    return table, ev, report
+    return tables, evs, report
 
 
 # ---------------------------------------------------------------------------
@@ -408,9 +526,79 @@ def _sum_rows(reports: list[dict[str, Any]], kind: str, clock: str) -> pd.DataFr
     return df
 
 
-def summarise(
-    reports: list[dict[str, Any]], tolerance_s: float, config: CandidateConfig
+def _variant_summary(
+    reports: list[dict[str, Any]],
+    recall: dict[str, pd.DataFrame],
+    matching: dict[str, pd.DataFrame],
+    tols: dict[str, float],
 ) -> dict[str, Any]:
+    """Per variant at its own tolerance: recall and 1:1 matching per class and match."""
+    out: dict[str, Any] = {}
+    for v in LABEL_CLOCKS:
+        tol = tols[v]
+        key = SYNCED if v == SYNCED else "aligned"
+        rows = []
+        for kind, frames in (("candidate_recall", recall), ("matching_rate", matching)):
+            df = frames[key]
+            df = df[np.isclose(df["tolerance_s"], tol)]
+            for r in df.to_dict("records"):
+                rows.append({"measure": kind} | r)
+        out[v] = {
+            "tolerance_s": tol,
+            "rows": rows,
+            "candidates_per_label": {r["match_id"]: r["candidates_per_label"][v] for r in reports},
+        }
+    counts = {
+        c: {
+            "n": sum(r["sync_counts"][c]["n"] for r in reports),
+            "n_synced": sum(r["sync_counts"][c]["n_synced"] for r in reports),
+        }
+        for c in ("pass", "shot")
+    }
+    shifts = np.array([x for r in reports for x in r["sync_abs_shifts"]])
+    agree: dict[str, int] = {}
+    for r in reports:
+        for k, n in r["variant_agreement"].items():
+            agree[k] = agree.get(k, 0) + int(n)
+    d_al = np.array([x for r in reports for x in r["event_location"]["dist_aligned"]])
+    d_sy = np.array([x for r in reports for x in r["event_location"]["dist_synced"]])
+    out["sync"] = {
+        "window_s": SYNC_WINDOW_S,
+        "counts": counts,
+        "share_synced": {
+            c: (v["n_synced"] / v["n"] if v["n"] else float("nan")) for c, v in counts.items()
+        },
+        "abs_shift_median_s": float(np.median(shifts)) if shifts.size else float("nan"),
+        "abs_shift_p90_s": float(np.percentile(shifts, 90)) if shifts.size else float("nan"),
+        "share_abs_shift_over_1s": float(np.mean(shifts > 1.0)) if shifts.size else float("nan"),
+        "per_match": {
+            r["match_id"]: {
+                "share_synced_pass": r["sync_counts"]["pass"]["n_synced"]
+                / max(r["sync_counts"]["pass"]["n"], 1),
+                "share_synced_shot": r["sync_counts"]["shot"]["n_synced"]
+                / max(r["sync_counts"]["shot"]["n"], 1),
+                "abs_shift_median_s": float(np.median(r["sync_abs_shifts"]))
+                if r["sync_abs_shifts"]
+                else float("nan"),
+            }
+            for r in reports
+        },
+    }
+    out["agreement"] = agree
+    out["event_location"] = {
+        "n": int(d_al.size),
+        "median_dist_event_xy_to_ball_aligned_m": float(np.median(d_al)) if d_al.size else None,
+        "median_dist_event_xy_to_ball_synced_m": float(np.median(d_sy)) if d_sy.size else None,
+    }
+    return out
+
+
+def summarise(
+    reports: list[dict[str, Any]],
+    config: CandidateConfig,
+    tolerances: dict[str, float] | None = None,
+) -> dict[str, Any]:
+    tols = VARIANT_TOLERANCE_S | (tolerances or {})
     recall = {c: _sum_rows(reports, "recall", c) for c in reports[0]["recall"]}
     matching = {c: _sum_rows(reports, "matching", c) for c in reports[0]["matching"]}
 
@@ -480,10 +668,15 @@ def summarise(
                 }
             )
     return {
-        "tolerance_s": tolerance_s,
+        "variant_tolerance_s": tols,
+        "offset_tolerance_s": OFFSET_TOLERANCE_S,
         "candidate_config": asdict(config),
-        "label_clock": "per-period constant offset, player-aware (estimate_time_offsets with "
-        "match=...)",
+        "label_clock": {
+            SYNCED: "per-period offset (player-aware), then passes and shots moved onto "
+            "their own player's kick (labels.synchronise_events)",
+            RAWCLOCK: "per-period constant offset only, player-aware",
+        },
+        "variants": _variant_summary(reports, recall, matching, tols),
         "event_type_to_class": L.EVENT_TYPE_TO_CLASS,
         "decision_rule": rule,
         "recall": {c: df.to_dict("records") for c, df in recall.items()},
@@ -496,7 +689,17 @@ def summarise(
             {
                 k: v
                 for k, v in r.items()
-                if k not in ("recall", "matching", "misses", "sweep", "restarts", "clock_crossfit")
+                if k
+                not in (
+                    "recall",
+                    "matching",
+                    "misses",
+                    "sweep",
+                    "restarts",
+                    "clock_crossfit",
+                    "sync_abs_shifts",
+                    "event_location",
+                )
             }
             for r in reports
         ],
@@ -553,6 +756,164 @@ def _recall_matrix(df: pd.DataFrame, cls: str, tols: Sequence[float]) -> dict[st
     return out
 
 
+def _variant_markdown(summary: dict[str, Any]) -> list[str]:
+    var = summary["variants"]
+    rec = summary["_recall_frames"]
+    sweep0 = summary["sweep"][0] if summary["sweep"] else None
+    out = ["## Label variants", ""]
+    out.append(
+        "Two label variants share the same candidates and features; only the labels differ. "
+        f"**synced** (primary, tolerance {var[SYNCED]['tolerance_s']} s, "
+        "`data/dataset.parquet`): per-period offset, then each pass and shot is moved onto "
+        "the kick of its own player in the tracking, searched within "
+        f"+-{SYNC_WINDOW_S} s of the aligned time in the same period (player within "
+        f"{L.SYNC_CONTACT_DIST_M} m of the ball, ball leaves at >= {L.SYNC_KICK_MIN_SPEED} m/s "
+        f"and is >= {L.SYNC_LEAVE_DIST_M} m further from the player {L.SYNC_LEAVE_AFTER_S} s "
+        "later; one-to-one, in time order, smallest total shift); 'other' events and "
+        "passes / shots without such a kick keep the aligned time. **rawclock** "
+        f"(PLAN-literal fallback, tolerance {var[RAWCLOCK]['tolerance_s']} s, "
+        "`data/dataset_rawclock.parquet`): per-period offset only."
+    )
+    out.append("")
+    out.append(
+        "**Caveat: candidate recall against synchronised times is high partly by "
+        "construction.** The synchronisation moves labels onto kick-like moments in the "
+        "tracking, which is also what the candidate detector looks for (it does not read "
+        "candidates, but both respond to the same ball impulses). The detector-independent "
+        "numbers are the raw / aligned clock recall and the kick recall:"
+    )
+    out.append("")
+    rows = []
+    for clock in ("raw", "aligned"):
+        r = _recall_matrix(rec[clock], "pass+shot", (0.5, 1.0))["ALL"]
+        rows.append({"measure": f"candidate recall, {clock} clock", "0.5 s": r[0], "1.0 s": r[1]})
+    if sweep0:
+        rows.append(
+            {
+                "measure": "kick recall (candidate within 0.12 / 0.25 s of a synced kick)",
+                "0.5 s": f"{_pct(sweep0['kick_recall_0.12'])} / {_pct(sweep0['kick_recall_0.25'])}",
+                "1.0 s": "",
+            }
+        )
+    out += [_md_table(pd.DataFrame(rows)), ""]
+
+    out += ["### Per class, all matches, at each variant's tolerance", ""]
+    rows = []
+    for v in LABEL_CLOCKS:
+        df = pd.DataFrame(var[v]["rows"])
+        df = df[df["match_id"] == "ALL"]
+        row: dict[str, Any] = {"variant": v, "tolerance": f"{var[v]['tolerance_s']} s"}
+        for meas, tag in (("candidate_recall", "recall"), ("matching_rate", "1:1")):
+            for c in ("pass", "shot", "other", "all"):
+                x = df[(df["measure"] == meas) & (df["label_name"] == c)]
+                row[f"{tag} {c}"] = _pct(float(x["recall"].iloc[0])) if len(x) else "n/a"
+        rows.append(row)
+    out += [_md_table(pd.DataFrame(rows)), ""]
+
+    out += ["### Per match: passes and shots, and candidate labels", ""]
+    rows = []
+    for v in LABEL_CLOCKS:
+        df = pd.DataFrame(var[v]["rows"])
+        for mid in [*MATCH_IDS, "ALL"]:
+            x = df[(df["match_id"] == mid) & (df["label_name"] == "pass+shot")]
+            if len(x) == 0:
+                continue
+            rc = x[x["measure"] == "candidate_recall"]["recall"].iloc[0]
+            mr = x[x["measure"] == "matching_rate"]["recall"].iloc[0]
+            lab = var[v]["candidates_per_label"]
+            if mid == "ALL":
+                c = {k: sum(d.get(k, 0) for d in lab.values()) for k in CLASS_NAMES_ORDER}
+            else:
+                c = lab.get(mid, {})
+            rows.append(
+                {
+                    "variant": v,
+                    "match": mid,
+                    "recall pass+shot": _pct(float(rc)),
+                    "1:1 pass+shot": _pct(float(mr)),
+                    **{f"cand {k}": f"{c.get(k, 0):,}" for k in CLASS_NAMES_ORDER},
+                }
+            )
+    out += [_md_table(pd.DataFrame(rows)), ""]
+
+    sy = var["sync"]
+    out += ["### Synchronisation statistics (synced variant)", ""]
+    out += [
+        (
+            f"- Passes synchronised: {sy['counts']['pass']['n_synced']:,} of "
+            f"{sy['counts']['pass']['n']:,} ({_pct(sy['share_synced']['pass'])}); shots: "
+            f"{sy['counts']['shot']['n_synced']} of {sy['counts']['shot']['n']} "
+            f"({_pct(sy['share_synced']['shot'])})."
+        ),
+        (
+            f"- |sync_shift_s| of the moved events: median {sy['abs_shift_median_s']:.2f} s, "
+            f"90th percentile {sy['abs_shift_p90_s']:.2f} s, share > 1 s "
+            f"{_pct(sy['share_abs_shift_over_1s'])}."
+        ),
+    ]
+    loc = var["event_location"]
+    if loc["n"]:
+        out.append(
+            "- Independent check with the events' own annotated (x, y), which the "
+            "synchronisation does not use: median distance from the event location to the "
+            f"tracked ball is {loc['median_dist_event_xy_to_ball_aligned_m']:.2f} m at the "
+            f"aligned time and {loc['median_dist_event_xy_to_ball_synced_m']:.2f} m at the "
+            f"synchronised time ({loc['n']:,} moved passes and shots)."
+        )
+    out.append("")
+    rows = [
+        {
+            "match": mid,
+            "passes synced": _pct(m["share_synced_pass"]),
+            "shots synced": _pct(m["share_synced_shot"]),
+            "median abs shift (s)": f"{m['abs_shift_median_s']:.2f}",
+        }
+        for mid, m in sy["per_match"].items()
+    ]
+    out += [_md_table(pd.DataFrame(rows)), ""]
+
+    ag = var["agreement"]
+    n = max(ag.get("n_matched_synced", 0), 1)
+    out += ["### Do the two variants label the same candidate?", ""]
+    out.append(
+        f"Of the {ag['n_synced_pass_shot']:,} synchronised passes and shots, "
+        f"{ag['n_matched_synced']:,} have a candidate in the synced variant. Where the "
+        "rawclock variant (1.0 s) puts the label of the same event:"
+    )
+    out.append("")
+    rows = [
+        {"rawclock label": "same candidate", "events": ag["same_candidate"]},
+        {
+            "rawclock label": "different candidate within 0.5 s",
+            "events": ag["other_candidate_within_0.5s"],
+        },
+        {
+            "rawclock label": "different candidate more than 0.5 s away",
+            "events": ag["other_candidate_beyond_0.5s"],
+        },
+        {"rawclock label": "event unmatched in rawclock", "events": ag["no_candidate_in_rawclock"]},
+    ]
+    for r in rows:
+        r["share"] = _pct(r["events"] / n)
+        r["events"] = f"{r['events']:,}"
+    out += [_md_table(pd.DataFrame(rows)), ""]
+    out.append(
+        f"({ag['n_matched_rawclock_only']} synchronised events are matched only in rawclock.)"
+    )
+    out.append("")
+    rule = summary["decision_rule"]
+    out.append(
+        "PLAN tolerance rule on the aligned clock: 1:1 matching rate for passes and shots at "
+        f"0.5 s = {_pct(rule['matching_rate_pass_shot_0.5'])} (< 80%: triggered), at 1.0 s = "
+        f"{_pct(rule['matching_rate_pass_shot_1.0'])}; hence the rawclock variant uses 1.0 s."
+    )
+    out.append("")
+    return out
+
+
+CLASS_NAMES_ORDER: tuple[str, ...] = ("no_event", "pass", "shot", "other")
+
+
 def render_markdown(summary: dict[str, Any]) -> str:
     rec = summary["_recall_frames"]
     mat = summary["_matching_frames"]
@@ -565,15 +926,13 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "Label matching rate = share of events that receive their own candidate in the "
         "one-to-one matching of `label_candidates` (unmatched events are end-to-end misses). "
         "*Raw* = event clock as delivered; *aligned* = per-period constant offset added to "
-        "the event clock (player-aware estimate, see offsets below). Target: 95% of passes "
-        "and shots within 0.5 s."
+        "the event clock (player-aware estimate, see offsets below); *synced* = aligned, "
+        "then each pass and shot moved onto the kick of its own player. Target: 95% of "
+        "passes and shots within 0.5 s."
     )
-    out += [
-        "",
-        f"Labelling tolerance used for `data/dataset.parquet`: {summary['tolerance_s']} s.",
-        "",
-    ]
-    out += ["## Headline: passes and shots, all 7 matches", ""]
+    out.append("")
+    out += _variant_markdown(summary)
+    out += ["## Detector-independent view: raw and aligned clock, passes and shots", ""]
     rows = []
     for clock in ("raw", "aligned"):
         r = _recall_matrix(rec[clock], "pass+shot", TOLERANCES)["ALL"]
@@ -690,14 +1049,12 @@ def render_markdown(summary: dict[str, Any]) -> str:
         )
     out += [_md_table(pd.DataFrame(rows)), ""]
 
-    out += ["## Diagnostics not used for the labels (passes and shots, all matches)", ""]
+    out += ["## Label clocks compared (passes and shots, all matches)", ""]
     out.append(
         "*Time-only offset*: per-period offset without the passer check. *Local offset*: "
-        "slowly varying offset (in-sample; see the held-out check below). *Snapped*: each pass/shot moved to the strongest kick by its "
-        "own player (player within 1.8 m of the ball, ball leaves at >= 5 m/s and is "
-        f">= 2.5 m further away 0.6 s later) within {SNAP_WINDOW_S} s of the aligned time; "
-        "events without such a kick keep the aligned time. Snapping is a per-event move "
-        "of the label clock and is NOT used for the dataset."
+        "slowly varying offset (in-sample; see the held-out check below). Neither is used "
+        "for labels. *Synced*: the primary variant (recall against synchronised times is "
+        "high partly by construction, see above)."
     )
     out.append("")
     rows = []
@@ -705,7 +1062,7 @@ def render_markdown(summary: dict[str, Any]) -> str:
         ("aligned", "aligned (used)"),
         ("diag_aligned_time_only", "time-only offset"),
         ("diag_local_offset", "local offset"),
-        ("diag_snapped", "snapped"),
+        (SYNCED, "synced (primary variant)"),
     ):
         r = _recall_matrix(rec[clock], "pass+shot", TOLERANCES)["ALL"]
         rows.append(
@@ -715,8 +1072,6 @@ def render_markdown(summary: dict[str, Any]) -> str:
             }
         )
     out += [_md_table(pd.DataFrame(rows)), ""]
-    share = np.mean([r["snap_share_pass_shot"] for r in per.values()])
-    out += [f"Share of passes and shots for which snapping found a kick: {_pct(share)}.", ""]
     if summary["clock_crossfit"]:
         out += ["### Held-out check of the clock models (passes, all matches)", ""]
         out.append(
@@ -738,9 +1093,9 @@ def render_markdown(summary: dict[str, Any]) -> str:
 
     out += ["## Threshold trade-off (passes and shots, all matches, aligned clock)", ""]
     out.append(
-        "*Kick recall*: share of the snapped kicks (tracking moments where the event's own "
-        "player kicks the ball, see above) that have a candidate within 0.12 / 0.25 s; it "
-        "measures the detector independently of the label timestamp noise."
+        "*Kick recall*: share of the synchronised kicks (tracking moments where the event's "
+        "own player kicks the ball, found without candidates) that have a candidate within "
+        "0.12 / 0.25 s; it measures the detector independently of the label timestamp noise."
     )
     out.append("")
     rows = []
@@ -760,16 +1115,14 @@ def render_markdown(summary: dict[str, Any]) -> str:
     cfg = summary["candidate_config"]
     out += ["Chosen `CandidateConfig`: " + ", ".join(f"`{k}={v}`" for k, v in cfg.items()), ""]
 
-    out += ["## Candidates and labels per match", ""]
+    out += ["## Scoring events per match (both variants)", ""]
     rows = []
     for mid, r in per.items():
-        c = r["candidates_per_label"]
         e = r["events_per_class"]
         rows.append(
             {
                 "match": mid,
                 "candidates": f"{r['n_candidates']:,}",
-                **{f"cand {k}": c.get(k, 0) for k in ("no_event", "pass", "shot", "other")},
                 **{f"events {k}": e.get(k, 0) for k in ("pass", "shot", "other")},
                 "merged co-timed": r["n_scoring_events_merged_into_cotimed"],
                 "outside frames": r["n_scoring_events_outside_frame_range"],
@@ -807,7 +1160,7 @@ def render_markdown(summary: dict[str, Any]) -> str:
         out += [
             (
                 f"## Misses: passes and shots without a candidate within "
-                f"{summary['tolerance_s']} s (aligned clock)"
+                f"{OFFSET_TOLERANCE_S} s (aligned clock)"
             ),
             "",
         ]
@@ -815,14 +1168,14 @@ def render_markdown(summary: dict[str, Any]) -> str:
             f"- {ms['n']} misses ({ms['by_class']}); by restart type: {ms['by_set_piece']}.",
             (
                 f"- {ms['kick_found_within_3s']} have a kick by the event's own player within "
-                f"{SNAP_WINDOW_S} s; for {ms['kick_found_and_candidate_at_kick']} of them a "
+                f"{SYNC_WINDOW_S} s; for {ms['kick_found_and_candidate_at_kick']} of them a "
                 "candidate sits at that kick (<= 0.25 s), i.e. the miss is timestamp noise "
                 f"(median |kick - event| = {ms['kick_offset_abs_median_s']:.2f} s); "
                 f"{ms['kick_found_no_candidate_at_kick']} have no candidate at the kick."
             ),
             (
                 f"- {ms['no_kick_by_event_player_within_3s']} have no kick by the event's player "
-                f"within {SNAP_WINDOW_S} s (timestamp far off, or a touch the kick rule does not "
+                f"within {SYNC_WINDOW_S} s (timestamp far off, or a touch the kick rule does not "
                 "see: blocked shots, soft touches, player not tracked)."
             ),
             f"- {ms['headers_or_aerial_at_kick']} of the found kicks are aerial (ball > 1.2 m).",
@@ -862,13 +1215,14 @@ def _jsonable(obj: Any) -> Any:
 # ---------------------------------------------------------------------------
 
 
-def load_dataset(data_dir: Path = DATA_DIR) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(dataset, labelled events) as written by ``main``."""
+def load_dataset(
+    data_dir: Path = DATA_DIR, variant: str = SYNCED
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(dataset, labelled events) of one label variant ("synced" or "rawclock")."""
+    _check_clock(variant)
     data_dir = Path(data_dir)
-    return (
-        pd.read_parquet(data_dir / "dataset.parquet"),
-        pd.read_parquet(data_dir / "events_labelled.parquet"),
-    )
+    ds, ev = VARIANT_FILES[variant]
+    return pd.read_parquet(data_dir / ds), pd.read_parquet(data_dir / ev)
 
 
 def _setup_logging(log_path: Path) -> None:
@@ -884,79 +1238,73 @@ def _setup_logging(log_path: Path) -> None:
 
 def run(
     match_ids: Sequence[str] = MATCH_IDS,
-    tolerance_s: float = TOLERANCE_S,
     with_features: bool = True,
     sweep: bool = True,
     data_dir: Path = DATA_DIR,
     results_dir: Path = RESULTS_DIR,
     config: CandidateConfig | None = None,
     out_dir: Path | None = None,
+    tolerances: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Build and write the dataset; matches are read from data_dir, outputs go to out_dir
+    """Build and write both variants; matches are read from data_dir, outputs go to out_dir
     (default data_dir) and results_dir."""
     from tracking_events.data import load_match
 
     out_dir = Path(data_dir if out_dir is None else out_dir)
-
     cfg = config or CandidateConfig()
     if with_features and not _features_available():
         log.warning(
             "WARNING: features.FEATURE_NAMES is empty (P4 not available); "
             "writing the dataset WITHOUT feature columns"
         )
-    tables, events, reports = [], [], []
+    tables: dict[str, list[pd.DataFrame]] = {v: [] for v in LABEL_CLOCKS}
+    events: dict[str, list[pd.DataFrame]] = {v: [] for v in LABEL_CLOCKS}
+    reports = []
     for mid in match_ids:
         match = load_match(mid, data_dir)
-        table, ev, rep = process_match(match, cfg, tolerance_s, with_features, sweep)
+        tabs, evs, rep = process_match(match, cfg, with_features, sweep, tolerances)
         if with_features and not rep["features_added"]:
-            log.warning(
-                "WARNING: %s: features unavailable (NotImplementedError); no feature columns", mid
-            )
-        tables.append(table)
-        events.append(ev)
+            log.warning("WARNING: %s: features unavailable; no feature columns", mid)
+        for v in LABEL_CLOCKS:
+            tables[v].append(tabs[v])
+            events[v].append(evs[v])
         reports.append(rep)
-        al = pd.DataFrame(rep["recall"]["aligned"])
-        raw = pd.DataFrame(rep["recall"]["raw"])
-
-        def r(df: pd.DataFrame, tol: float) -> float:
-            s = df[np.isclose(df["tolerance_s"], tol) & (df["label_name"] == "pass+shot")]
-            return float(s["n_matched"].iloc[0] / max(int(s["n_events"].iloc[0]), 1))
-
         log.info(
-            "%s: %d candidates (%.1fs), offsets %s, pass+shot recall@0.5 raw %.1f%% "
-            "aligned %.1f%%, @1.0 aligned %.1f%%, labels %s",
+            "%s: %d candidates (%.1fs, total %.0fs), offsets %s, labels synced %s, rawclock %s",
             mid,
             rep["n_candidates"],
             rep["seconds_candidates"],
+            rep["seconds_total"],
             rep["offsets_s"],
-            100 * r(raw, 0.5),
-            100 * r(al, 0.5),
-            100 * r(al, 1.0),
-            rep["candidates_per_label"],
+            rep["candidates_per_label"][SYNCED],
+            rep["candidates_per_label"][RAWCLOCK],
         )
         del match
 
-    dataset = pd.concat(tables, ignore_index=True)
-    ev_all = pd.concat(events, ignore_index=True)
     out_dir.mkdir(parents=True, exist_ok=True)
-    dataset.to_parquet(out_dir / "dataset.parquet", index=False)
-    ev_all.to_parquet(out_dir / "events_labelled.parquet", index=False)
-    log.info(
-        "wrote %s (%d rows, %d columns) and %s (%d events)",
-        out_dir / "dataset.parquet",
-        len(dataset),
-        dataset.shape[1],
-        out_dir / "events_labelled.parquet",
-        len(ev_all),
-    )
+    full = {v: pd.concat(tables[v], ignore_index=True) for v in LABEL_CLOCKS}
+    _assert_same_base(full)
+    for v in LABEL_CLOCKS:
+        ds_name, ev_name = VARIANT_FILES[v]
+        ev_all = pd.concat(events[v], ignore_index=True)
+        full[v].to_parquet(out_dir / ds_name, index=False)
+        ev_all.to_parquet(out_dir / ev_name, index=False)
+        log.info(
+            "%s: wrote %s (%d rows, %d columns) and %s (%d events)",
+            v,
+            out_dir / ds_name,
+            len(full[v]),
+            full[v].shape[1],
+            out_dir / ev_name,
+            len(ev_all),
+        )
 
-    summary = summarise(reports, tolerance_s, cfg)
+    summary = summarise(reports, cfg, tolerances)
     results_dir.mkdir(parents=True, exist_ok=True)
     (results_dir / "candidate_recall.json").write_text(
         json.dumps(_jsonable(summary), indent=1, default=str)
     )
-    md = render_markdown(summary)
-    (results_dir / "candidate_recall.md").write_text(md)
+    (results_dir / "candidate_recall.md").write_text(render_markdown(summary))
     log.info(
         "wrote %s and %s",
         results_dir / "candidate_recall.json",
@@ -972,7 +1320,7 @@ def _print_recall_table(summary: dict[str, Any]) -> None:
     raw = _recall_matrix(rec["raw"], "pass+shot", TOLERANCES)
     al = _recall_matrix(rec["aligned"], "pass+shot", TOLERANCES)
     mr = _recall_matrix(mat["aligned"], "pass+shot", MATCHING_TOLERANCES)
-    log.info("Candidate recall for passes and shots (target 95% at 0.5 s)")
+    log.info("Detector-independent: candidate recall for passes and shots (target 95% at 0.5 s)")
     log.info(
         "%-7s | %-23s | %-23s | %-15s",
         "match",
@@ -988,13 +1336,53 @@ def _print_recall_table(summary: dict[str, Any]) -> None:
             " ".join(al[mid]),
             " ".join(mr[mid]),
         )
+    var = summary["variants"]
+    for v in LABEL_CLOCKS:
+        df = pd.DataFrame(var[v]["rows"])
+        log.info(
+            "Variant %s (tolerance %.1f s): candidate recall / 1:1 matching rate",
+            v,
+            var[v]["tolerance_s"],
+        )
+        log.info(
+            "%-7s | %-23s | %-23s | %s",
+            "match",
+            "pass  shot  other",
+            "1:1 pass shot other",
+            "pass+shot rec/1:1",
+        )
+        for mid in [*MATCH_IDS, "ALL"]:
+            x = df[df["match_id"] == mid]
+            if len(x) == 0:
+                continue
+
+            def g(meas: str, c: str, x: pd.DataFrame = x) -> str:
+                y = x[(x["measure"] == meas) & (x["label_name"] == c)]["recall"]
+                return _pct(float(y.iloc[0])) if len(y) else "n/a"
+
+            log.info(
+                "%-7s | %-23s | %-23s | %s / %s",
+                mid,
+                " ".join(g("candidate_recall", c) for c in ("pass", "shot", "other")),
+                " ".join(g("matching_rate", c) for c in ("pass", "shot", "other")),
+                g("candidate_recall", "pass+shot"),
+                g("matching_rate", "pass+shot"),
+            )
+    sy = var["sync"]
+    log.info(
+        "Sync: passes %s, shots %s synchronised; |shift| median %.2f s, p90 %.2f s, >1 s %s",
+        _pct(sy["share_synced"]["pass"]),
+        _pct(sy["share_synced"]["shot"]),
+        sy["abs_shift_median_s"],
+        sy["abs_shift_p90_s"],
+        _pct(sy["share_abs_shift_over_1s"]),
+    )
+    log.info("Variant agreement on synchronised passes/shots: %s", var["agreement"])
     rule = summary["decision_rule"]
     log.info(
-        "Decision rule: 1:1 matching rate pass+shot @0.5 s = %s -> %s (recommended "
-        "tolerance %.1f s)",
+        "PLAN rule on the aligned clock: 1:1 matching pass+shot @0.5 s = %s -> %s",
         _pct(rule["matching_rate_pass_shot_0.5"]),
-        "TRIGGERED" if rule["triggered"] else "not triggered",
-        rule["recommended_tolerance_s"],
+        "TRIGGERED (rawclock uses 1.0 s)" if rule["triggered"] else "not triggered",
     )
 
 
@@ -1004,10 +1392,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--matches", default=",".join(MATCH_IDS), help="comma-separated match ids (default: all 7)"
     )
     ap.add_argument(
-        "--tolerance",
+        "--tolerance-synced",
         type=float,
-        default=TOLERANCE_S,
-        help="labelling tolerance in seconds (default schema.TOLERANCE_S)",
+        default=SYNCED_TOLERANCE_S,
+        help=f"labelling tolerance of the synced variant (default {SYNCED_TOLERANCE_S} s)",
+    )
+    ap.add_argument(
+        "--tolerance-rawclock",
+        type=float,
+        default=RAWCLOCK_TOLERANCE_S,
+        help=f"labelling tolerance of the rawclock variant (default {RAWCLOCK_TOLERANCE_S} s)",
     )
     ap.add_argument("--no-features", action="store_true", help="skip P4 features")
     ap.add_argument("--no-sweep", action="store_true", help="skip the threshold trade-off")
@@ -1019,11 +1413,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     t0 = time.time()
     run(
         [m.strip() for m in args.matches.split(",") if m.strip()],
-        args.tolerance,
         not args.no_features,
         not args.no_sweep,
         args.data_dir,
         args.results_dir,
+        tolerances={SYNCED: args.tolerance_synced, RAWCLOCK: args.tolerance_rawclock},
     )
     log.info("done in %.0fs", time.time() - t0)
     return 0
