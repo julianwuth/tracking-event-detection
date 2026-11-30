@@ -29,8 +29,8 @@ MATCH_IDS: tuple[str, ...] = (
     "J03WN1",
     "J03WOH",
     "J03WOY",
-    "J03WPF",
-    "J03WQF",
+    "J03WQQ",
+    "J03WR9",
 )
 
 FPS: int = 25

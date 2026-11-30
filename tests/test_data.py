@@ -361,11 +361,15 @@ def test_cached_match_contract(match_id: str) -> None:
     # events: sorted, nearest frame in the same period
     assert (ev["frame_idx"] >= 0).all()
     assert (fr["period_id"].to_numpy()[ev["frame_idx"].to_numpy()] == ev["period_id"]).all()
-    # after the wall-clock period fix no event lies far outside its period's frames
+    # after the wall-clock period fix, passes and shots lie inside their period's frames, and
+    # only half-time substitutions lie far outside (they happen between the periods)
     for p in np.unique(per):
         tf = fr.loc[per == p, "t"]
-        te = ev.loc[ev["period_id"] == p, "t"]
-        assert te.min() >= tf.min() - 60 and te.max() <= tf.max() + 60
+        pe = ev[ev["period_id"] == p]
+        on_ball = pe[pe["event_type"].isin(["pass", "shot"])]
+        assert on_ball["t"].between(tf.min() - 0.5, tf.max() + 0.5).all()
+        far = pe[~pe["t"].between(tf.min() - 60, tf.max() + 60)]
+        assert set(far["event_type"]) <= {"substitution"}, far
     order = ev.sort_values(["period_id", "t"], kind="stable").index
     assert list(order) == list(range(len(ev)))
     # coordinates within the pitch (with a margin for run-off areas)
