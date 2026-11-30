@@ -357,3 +357,50 @@ about 0.02. Figures are regenerated from the final result files at the end.
   Sent back to fresh builders (PLAN rule 4): one for the README and generator,
   one for the report code (which also closes the two low-severity items L1 and
   L2 left open by the P5 review).
+
+## Run complete, final review
+
+- **Run finished 19:59 UTC** (`scripts/run_full.sh`, started 15:44 UTC). Measured
+  stage time 4.2 h in total (`results/run_config.json`, `stage_wall_seconds`;
+  the "about 5 hours" above and in the Makefile help were estimates). Nothing
+  is listed as missing: rules, XGBoost and capped TabPFN are scored on all 7
+  folds on both label variants, uncapped TabPFN on all 7 folds of the primary
+  variant, and both learning curves have the plan's 10 repeats. No fallback
+  for run time was needed; no GPU or local machine was used.
+- **Report code after the P5 review** (commit 1fd9030, report stage only, no
+  refits): adds the paired comparison of uncapped TabPFN with XGBoost, a
+  learning-curve summary restricted to repeats complete for every model, and a
+  filter that ignores cached repeats beyond the planned number. This closes the
+  P5 review's low-severity items L1 and L2 and README finding M1.
+- **P5 acceptance and P7 final review: PASS** (commit 1563cf3). The reviewer
+  checked every README number, including the hand-written prose, against
+  `results/*.json` with its own scripts (140 checks on the generated blocks);
+  recomputed all LOMO candidate-level and end-to-end counts from the cached
+  predictions with independent code (identical tp/fp/fn); re-ran its own paired
+  bootstrap (every interval-excludes-0 decision agrees); re-ran the report stage
+  into a scratch directory (identical apart from the timestamp); re-rendered
+  all figures (byte-identical); 331 tests pass, lint clean; no data, weights or
+  token in the tree or in history. README fixes M1 and M2 from content review 2
+  hold.
+- **Left by the final review and sent to a fresh builder** (README generator,
+  figure labels, wording; no result file changes):
+  (S1) at the full-data learning-curve point ("all rows" / "6 matches") repeats
+  7-9 are exact copies of repeats 0-2, because they hold out the same matches
+  and the training set is then identical; the README presented this point as 10
+  independent repeats, so "repeats won" and the spread were overstated there.
+  The earlier note (c) under P2 recorded the coincidence but not this
+  consequence. (S2) "Total so far" in the setup table although the run is
+  complete. Minor: three different names for the uncapped model across README
+  and figures, one grammar slip, the candidate threshold sentence reading as if
+  the plan had said 15 m/s2 (it gives no value), and the licence name
+  attributed to the model card instead of the LICENSE file.
+- **Notes from the final review that stay open:** the learning-curve table
+  rounds 4-decimal JSON values to 3 decimals, so five cells are 0.001 away from
+  the full-precision cache values; "rules lead on `rawclock`" is a ranking of
+  point estimates (no paired interval of rules against the learned models; at
+  candidate level the intervals overlap); `PLAN.md` and `.claude/agents/*.md`
+  carry a sub-agent model id in their frontmatter (the owner's own setup files,
+  not touched by this build).
+- **Not re-verified in the final review:** no model fit was re-run; `make data`
+  and `make dataset` were not re-run; feature-window leakage and the detector
+  never reading events rest on the earlier package reviews and the tests.
