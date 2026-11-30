@@ -26,7 +26,7 @@ Overview
     (for example a ``recovery`` logged at the same instant as the ``pass`` that
     follows it, or a ``TacklingGame`` duel and the ``OtherBallAction`` that is its ball
     contact) are merged into one event, keeping the highest-priority class
-    (shot > pass > other).
+    (shot > pass > other); passes / shots of different players are never merged.
 ``label_candidates``
     One-to-one matching, per period: maximise the number of matched pairs, then minimise
     the total ``|dt|``; class priority shot > pass > other breaks exact ties.
@@ -398,8 +398,10 @@ def labelled_events(
     On-ball events of the same period whose raw times differ by at most
     ``merge_within_s`` (default one frame) describe one touch and are merged into a single
     row, keeping the event with the highest-priority class (shot > pass > other; earlier
-    event on equal class); the ids of the absorbed events go to ``merged_event_ids``
-    (comma-separated, "" if none). Pass ``merge_within_s=-1`` to disable merging.
+    event on equal class), except that passes / shots of different players are never
+    merged (each stays a scoring event); the ids of the absorbed events go to
+    ``merged_event_ids`` (comma-separated, "" if none). Pass ``merge_within_s=-1`` to
+    disable merging.
 
     Columns: match_id, event_id, period_id, t, t_raw, t_aligned (= t here), sync_shift_s
     (0.0), synced (False), frame_idx, event_type, label_name, team, player_id,
@@ -454,7 +456,14 @@ def _inside_frames(ev: pd.DataFrame, frames: pd.DataFrame) -> np.ndarray:
 
 
 def _merge_cotimed(ev: pd.DataFrame, merge_within_s: float) -> pd.DataFrame:
-    """Merge chains of events of one period that lie within merge_within_s of each other."""
+    """Merge chains of co-timed events of one period (one row per physical touch).
+
+    Within a chain of events whose consecutive raw times differ by at most merge_within_s:
+    passes / shots of the same player merge into one (highest priority, then earliest);
+    passes / shots of different players are distinct touches and are all kept; "other"
+    events are absorbed into the highest-priority kept event (or, in a chain without passes
+    and shots, into its highest-priority, earliest event).
+    """
     if merge_within_s < 0 or len(ev) < 2:
         return ev
     t = ev["t_raw"].to_numpy()
@@ -465,17 +474,41 @@ def _merge_cotimed(ev: pd.DataFrame, merge_within_s: float) -> pd.DataFrame:
     if group[-1] == len(ev):
         return ev
     prio = ev["label_name"].map(CLASS_PRIORITY).to_numpy()
+    names = ev["label_name"].to_numpy()
+    players = ev["player_id"].to_numpy() if "player_id" in ev.columns else [None] * len(ev)
     keep = np.zeros(len(ev), dtype=bool)
     merged = ev["merged_event_ids"].to_numpy().copy()
     ids = ev["event_id"].astype(str).to_numpy()
+
+    def best_of(members: list[int]) -> int:
+        m = np.asarray(members)
+        return int(m[np.lexsort((m, prio[m]))[0]])
+
     for g in np.unique(group):
-        idx = np.flatnonzero(group == g)
-        if idx.size == 1:
+        idx = [int(i) for i in np.flatnonzero(group == g)]
+        if len(idx) == 1:
             keep[idx[0]] = True
             continue
-        best = idx[np.lexsort((idx, prio[idx]))[0]]
-        keep[best] = True
-        merged[best] = ",".join(ids[i] for i in idx if i != best)
+        kicks = [i for i in idx if names[i] in ("pass", "shot")]
+        absorbed: dict[int, list[int]] = {}
+        if kicks:
+            by_player: dict[str, list[int]] = {}
+            for i in kicks:
+                key = players[i] if isinstance(players[i], str) else ""
+                by_player.setdefault(key, []).append(i)
+            keepers = []
+            for members in by_player.values():
+                b = best_of(members)
+                keepers.append(b)
+                absorbed[b] = [i for i in members if i != b]
+            head = best_of(keepers)
+            absorbed[head] += [i for i in idx if i not in kicks]
+        else:
+            head = best_of(idx)
+            absorbed[head] = [i for i in idx if i != head]
+        for k, members in absorbed.items():
+            keep[k] = True
+            merged[k] = ",".join(ids[i] for i in sorted(members))
     ev = ev.copy()
     ev["merged_event_ids"] = merged
     return ev.loc[keep].reset_index(drop=True)

@@ -8,6 +8,8 @@ Two label variants share the same candidates and features; only the labels diffe
 
 **Caveat: candidate recall against synchronised times is high partly by construction.** The synchronisation moves labels onto kick-like moments in the tracking, which is also what the candidate detector looks for (it does not read candidates, but both respond to the same ball impulses). The detector-independent numbers are the raw / aligned clock recall and the kick recall:
 
+*Kick recall* is measured only on the kicks the synchronisation rule found; kicks the rule misses (e.g. blocked shots, soft touches) are not in its denominator, so it is optimistic for the detector.
+
 | measure | 0.5 s | 1.0 s |
 | --- | --- | --- |
 | candidate recall, raw clock | 65.2% | 88.2% |
@@ -18,7 +20,7 @@ Two label variants share the same candidates and features; only the labels diffe
 
 | variant | tolerance | recall pass | recall shot | recall other | recall all | 1:1 pass | 1:1 shot | 1:1 other | 1:1 all |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| synced | 0.5 s | 95.5% | 81.3% | 60.4% | 83.6% | 94.3% | 80.7% | 44.2% | 77.4% |
+| synced | 0.5 s | 95.5% | 81.3% | 60.4% | 83.6% | 94.2% | 80.7% | 44.2% | 77.4% |
 | rawclock | 1.0 s | 89.4% | 70.2% | 82.7% | 86.8% | 87.0% | 63.2% | 72.7% | 81.8% |
 
 ### Per match: passes and shots, and candidate labels
@@ -28,25 +30,25 @@ Two label variants share the same candidates and features; only the labels diffe
 | synced | J03WPY | 93.9% | 91.8% | 1,306 | 821 | 21 | 192 |
 | synced | J03WMX | 95.7% | 94.4% | 1,712 | 934 | 15 | 245 |
 | synced | J03WN1 | 96.7% | 96.0% | 1,195 | 700 | 19 | 209 |
-| synced | J03WOH | 94.8% | 93.5% | 1,057 | 715 | 24 | 185 |
+| synced | J03WOH | 94.8% | 93.6% | 1,056 | 716 | 24 | 185 |
 | synced | J03WOY | 96.4% | 95.2% | 1,112 | 828 | 18 | 189 |
 | synced | J03WQQ | 94.4% | 93.6% | 1,330 | 868 | 23 | 205 |
-| synced | J03WR9 | 94.0% | 93.0% | 1,336 | 846 | 18 | 138 |
-| synced | ALL | 95.1% | 93.9% | 9,048 | 5,712 | 138 | 1,363 |
+| synced | J03WR9 | 94.0% | 92.9% | 1,336 | 846 | 18 | 138 |
+| synced | ALL | 95.1% | 93.9% | 9,047 | 5,713 | 138 | 1,363 |
 | rawclock | J03WPY | 87.5% | 85.2% | 1,245 | 769 | 12 | 314 |
 | rawclock | J03WMX | 92.7% | 89.9% | 1,616 | 892 | 11 | 387 |
 | rawclock | J03WN1 | 88.7% | 86.5% | 1,131 | 632 | 16 | 344 |
-| rawclock | J03WOH | 87.5% | 85.1% | 1,001 | 650 | 22 | 308 |
+| rawclock | J03WOH | 87.5% | 85.0% | 1,001 | 650 | 22 | 308 |
 | rawclock | J03WOY | 91.5% | 88.5% | 1,054 | 774 | 13 | 306 |
 | rawclock | J03WQQ | 85.1% | 83.1% | 1,289 | 772 | 19 | 346 |
-| rawclock | J03WR9 | 88.7% | 86.0% | 1,304 | 784 | 15 | 235 |
-| rawclock | ALL | 88.8% | 86.4% | 8,640 | 5,273 | 108 | 2,240 |
+| rawclock | J03WR9 | 88.7% | 85.9% | 1,304 | 784 | 15 | 235 |
+| rawclock | ALL | 88.8% | 86.3% | 8,640 | 5,273 | 108 | 2,240 |
 
 ### Synchronisation statistics (synced variant)
 
-- Passes synchronised: 5,553 of 6,060 (91.6%); shots: 127 of 171 (74.3%).
+- Passes synchronised: 5,555 of 6,062 (91.6%); shots: 127 of 171 (74.3%).
 - |sync_shift_s| of the moved events: median 0.80 s, 90th percentile 1.83 s, share > 1 s 39.9%.
-- Independent check with the events' own annotated (x, y), which the synchronisation does not use: median distance from the event location to the tracked ball is 4.73 m at the aligned time and 1.79 m at the synchronised time (5,680 moved passes and shots).
+- Independent check with the events' own annotated (x, y), which the synchronisation does not use: median distance from the event location to the tracked ball is 4.73 m at the aligned time and 1.79 m at the synchronised time (5,682 moved passes and shots).
 
 | match | passes synced | shots synced | median abs shift (s) |
 | --- | --- | --- | --- |
@@ -60,18 +62,18 @@ Two label variants share the same candidates and features; only the labels diffe
 
 ### Do the two variants label the same candidate?
 
-Of the 5,680 synchronised passes and shots, 5,633 have a candidate in the synced variant. Where the rawclock variant (1.0 s) puts the label of the same event:
+Of the 5,682 synchronised passes and shots, 5,635 have a candidate in the synced variant. Where the rawclock variant (1.0 s) puts the label of the same event (shares are of these 5,635 events):
 
 | rawclock label | events | share |
 | --- | --- | --- |
 | same candidate | 2,305 | 40.9% |
 | different candidate within 0.5 s | 93 | 1.7% |
 | different candidate more than 0.5 s away | 2,604 | 46.2% |
-| event unmatched in rawclock | 631 | 11.2% |
+| event unmatched in rawclock | 633 | 11.2% |
 
 (26 synchronised events are matched only in rawclock.)
 
-PLAN tolerance rule on the aligned clock: 1:1 matching rate for passes and shots at 0.5 s = 66.4% (< 80%: triggered), at 1.0 s = 86.4%; hence the rawclock variant uses 1.0 s.
+PLAN tolerance rule on the aligned clock: 1:1 matching rate for passes and shots at 0.5 s = 66.4% (< 80%: triggered), at 1.0 s = 86.3%; hence the rawclock variant uses 1.0 s.
 
 ## Detector-independent view: raw and aligned clock, passes and shots
 
@@ -80,9 +82,9 @@ PLAN tolerance rule on the aligned clock: 1:1 matching rate for passes and shots
 | raw | candidate recall | 37.1% | 65.2% | 88.2% |
 | aligned | candidate recall | 37.4% | 67.8% | 88.8% |
 | raw | label matching rate (1:1) |  | 63.6% | 85.7% |
-| aligned | label matching rate (1:1) |  | 66.4% | 86.4% |
+| aligned | label matching rate (1:1) |  | 66.4% | 86.3% |
 
-**Tolerance decision rule** (if the one-to-one label matching rate for passes and shots at 0.5 s after clock alignment is under 80%, widen the tolerance to 1 s (PLAN fallback)): matching rate at 0.5 s = 66.4%, at 1.0 s = 86.4% -> TRIGGERED; recommended tolerance 1.0 s.
+**Tolerance decision rule** (if the one-to-one label matching rate for passes and shots at 0.5 s after clock alignment is under 80%, widen the tolerance to 1 s (PLAN fallback)): matching rate at 0.5 s = 66.4%, at 1.0 s = 86.3% -> TRIGGERED; recommended tolerance 1.0 s.
 
 ## Passes and shots per match: candidate recall
 
@@ -91,21 +93,21 @@ PLAN tolerance rule on the aligned clock: 1:1 matching rate for passes and shots
 | J03WPY | 2,340 | 34.1% | 64.3% | 89.2% | 36.3% | 66.6% | 87.5% | 65.1% | 85.2% |
 | J03WMX | 2,906 | 45.5% | 73.4% | 92.2% | 44.8% | 76.1% | 92.7% | 74.1% | 89.9% |
 | J03WN1 | 2,123 | 41.0% | 67.3% | 87.9% | 40.5% | 68.5% | 88.7% | 66.8% | 86.5% |
-| J03WOH | 1,981 | 33.0% | 60.1% | 85.2% | 34.1% | 65.4% | 87.5% | 63.7% | 85.1% |
+| J03WOH | 1,981 | 33.0% | 60.1% | 85.2% | 34.0% | 65.4% | 87.5% | 63.6% | 85.0% |
 | J03WOY | 2,147 | 34.1% | 64.1% | 88.8% | 34.0% | 66.7% | 91.5% | 65.9% | 88.5% |
 | J03WQQ | 2,426 | 36.6% | 63.1% | 85.6% | 37.4% | 66.9% | 85.1% | 65.8% | 83.1% |
-| J03WR9 | 2,338 | 34.9% | 62.8% | 87.6% | 34.4% | 63.6% | 88.7% | 62.5% | 86.0% |
-| ALL | 16,261 | 37.1% | 65.2% | 88.2% | 37.4% | 67.8% | 88.8% | 66.4% | 86.4% |
+| J03WR9 | 2,338 | 34.8% | 62.8% | 87.6% | 34.4% | 63.7% | 88.7% | 62.5% | 85.9% |
+| ALL | 16,261 | 37.1% | 65.2% | 88.2% | 37.4% | 67.8% | 88.8% | 66.4% | 86.3% |
 
 ## Per class, all matches
 
 | class | events | raw 0.25s | raw 0.5s | raw 1.0s | aligned 0.25s | aligned 0.5s | aligned 1.0s | 1:1 aligned 0.5s | 1:1 aligned 1.0s |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| pass | 6,060 | 37.3% | 65.7% | 88.8% | 37.8% | 68.4% | 89.4% | 67.0% | 87.0% |
+| pass | 6,062 | 37.3% | 65.7% | 88.8% | 37.7% | 68.4% | 89.4% | 67.0% | 87.0% |
 | shot | 171 | 29.2% | 48.0% | 64.3% | 26.3% | 48.5% | 70.2% | 46.2% | 63.2% |
-| pass+shot | 6,231 | 37.1% | 65.2% | 88.2% | 37.4% | 67.8% | 88.8% | 66.4% | 86.4% |
+| pass+shot | 6,233 | 37.1% | 65.2% | 88.2% | 37.4% | 67.8% | 88.8% | 66.4% | 86.3% |
 | other | 3,083 | 35.9% | 60.5% | 83.1% | 35.7% | 60.4% | 82.7% | 53.2% | 72.7% |
-| all | 9,314 | 36.7% | 63.6% | 86.5% | 36.9% | 65.4% | 86.8% | 62.0% | 81.8% |
+| all | 9,316 | 36.7% | 63.6% | 86.5% | 36.9% | 65.4% | 86.8% | 62.0% | 81.8% |
 
 ## Clock offsets (seconds added to the event clock)
 
@@ -128,7 +130,7 @@ PLAN tolerance rule on the aligned clock: 1:1 matching rate for passes and shots
 | label clock | recall 0.25s | recall 0.5s | recall 1.0s |
 | --- | --- | --- | --- |
 | aligned (used) | 37.4% | 67.8% | 88.8% |
-| time-only offset | 39.0% | 70.1% | 90.0% |
+| time-only offset | 39.0% | 70.2% | 90.0% |
 | local offset | 38.3% | 70.1% | 88.9% |
 | synced (primary variant) | 92.3% | 95.1% | 97.0% |
 
@@ -138,11 +140,11 @@ Offsets fitted on every other pass (alternating in time) and scored on the remai
 
 | label clock | held-out passes | recall 0.5 s | recall 1.0 s |
 | --- | --- | --- | --- |
-| none | 6,060 | 65.7% | 88.8% |
-| per match | 6,060 | 66.2% | 89.6% |
-| per period (chosen) | 6,060 | 66.6% | 89.3% |
-| per period, time only | 6,060 | 67.2% | 90.4% |
-| slowly varying | 6,060 | 66.7% | 89.6% |
+| none | 6,062 | 65.7% | 88.8% |
+| per match | 6,062 | 66.2% | 89.6% |
+| per period (chosen) | 6,062 | 66.5% | 89.3% |
+| per period, time only | 6,062 | 67.2% | 90.4% |
+| slowly varying | 6,062 | 66.7% | 89.6% |
 
 ## Threshold trade-off (passes and shots, all matches, aligned clock)
 
@@ -151,12 +153,12 @@ Offsets fitted on every other pass (alternating in time) and scored on the remai
 | setting | candidates/match (mean) | max | recall 0.5 s | recall 1.0 s | kick recall 0.12 s | kick recall 0.25 s |
 | --- | --- | --- | --- | --- | --- | --- |
 | chosen (default) | 2,323 | 2,906 | 67.8% | 88.8% | 96.2% | 98.8% |
-| accel >= 15 | 2,059 | 2,623 | 63.6% | 87.1% | 95.8% | 98.3% |
+| accel >= 15 | 2,059 | 2,623 | 63.5% | 87.1% | 95.8% | 98.3% |
 | accel >= 25 | 1,730 | 2,250 | 56.8% | 82.1% | 94.8% | 97.3% |
 | accel >= 10, player <= 3 m | 2,422 | 3,042 | 69.1% | 89.4% | 96.2% | 98.7% |
 | accel >= 7, dir >= 20 deg, player <= 3 m | 2,822 | 3,498 | 72.7% | 90.9% | 96.5% | 99.0% |
 | no ball-in-play filter | 2,323 | 2,906 | 67.8% | 88.8% | 96.2% | 98.8% |
-| merge within 0.2 s | 2,652 | 3,596 | 69.2% | 89.2% | 96.5% | 98.9% |
+| merge within 0.2 s | 2,652 | 3,596 | 69.1% | 89.2% | 96.5% | 98.9% |
 
 Chosen `CandidateConfig`: `smooth_window_s=0.12`, `accel_window_s=0.2`, `accel_threshold=10.0`, `direction_change_deg=30.0`, `min_speed=2.0`, `max_player_dist_m=2.0`, `player_window_s=0.2`, `reach_height_m=2.0`, `alive_margin_s=0.4`, `peak_radius_s=0.08`, `merge_within_s=0.3`, `nms_rounds=3`
 
@@ -167,10 +169,10 @@ Chosen `CandidateConfig`: `smooth_window_s=0.12`, `accel_window_s=0.2`, `accel_t
 | J03WPY | 2,340 | 891 | 26 | 444 | 31 | 0 |
 | J03WMX | 2,906 | 984 | 21 | 515 | 31 | 0 |
 | J03WN1 | 2,123 | 728 | 21 | 436 | 28 | 0 |
-| J03WOH | 1,981 | 763 | 27 | 425 | 54 | 0 |
+| J03WOH | 1,981 | 764 | 27 | 425 | 53 | 0 |
 | J03WOY | 2,147 | 867 | 22 | 445 | 26 | 0 |
 | J03WQQ | 2,426 | 925 | 27 | 477 | 35 | 0 |
-| J03WR9 | 2,338 | 902 | 27 | 341 | 51 | 0 |
+| J03WR9 | 2,338 | 903 | 27 | 341 | 50 | 0 |
 
 ## Passes and shots by restart type (aligned clock)
 
@@ -184,15 +186,15 @@ Chosen `CandidateConfig`: `smooth_window_s=0.12`, `accel_window_s=0.2`, `accel_t
 | KICK_OFF | 32 | 6.2% | 12.5% | 62.5% | +1.65 | 85.0% |
 | PENALTY | 3 | 100.0% | 100.0% | 100.0% | -0.29 | 100.0% |
 | THROW_IN | 305 | 44.6% | 65.9% | 97.0% | +0.46 | 91.2% |
-| open play | 5543 | 71.3% | 92.4% | 6.6% | -1.76 | 92.6% |
+| open play | 5545 | 71.3% | 92.4% | 6.6% | -1.76 | 92.6% |
 
 ## Misses: passes and shots without a candidate within 0.5 s (aligned clock)
 
-- 2004 misses ({'pass': 1916, 'shot': 88}); by restart type: {'open play': 1590, 'THROW_IN': 169, 'FREE_KICK': 97, 'GOAL_KICK': 67, 'CORNER_KICK': 51, 'KICK_OFF': 30}.
-- 1725 have a kick by the event's own player within 3.0 s; for 1693 of them a candidate sits at that kick (<= 0.25 s), i.e. the miss is timestamp noise (median |kick - event| = 1.04 s); 32 have no candidate at the kick.
+- 2005 misses ({'pass': 1917, 'shot': 88}); by restart type: {'open play': 1591, 'THROW_IN': 169, 'FREE_KICK': 97, 'GOAL_KICK': 67, 'CORNER_KICK': 51, 'KICK_OFF': 30}.
+- 1726 have a kick by the event's own player within 3.0 s; for 1694 of them a candidate sits at that kick (<= 0.25 s), i.e. the miss is timestamp noise (median |kick - event| = 1.04 s); 32 have no candidate at the kick.
 - 279 have no kick by the event's player within 3.0 s (timestamp far off, or a touch the kick rule does not see: blocked shots, soft touches, player not tracked).
-- 229 of the found kicks are aerial (ball > 1.2 m).
-- nearest candidate quantiles (s): {0.25: 0.6359999999999673, 0.5: 0.8219999999999459, 0.75: 1.1579999999999586, 0.9: 1.811400000000007}
+- 230 of the found kicks are aerial (ball > 1.2 m).
+- nearest candidate quantiles (s): {0.25: 0.6359999999999673, 0.5: 0.8210000000000264, 0.75: 1.1579999999999018, 0.9: 1.8112000000000055}
 
 ## Event type -> class
 

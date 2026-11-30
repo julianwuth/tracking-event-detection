@@ -783,6 +783,12 @@ def _variant_markdown(summary: dict[str, Any]) -> list[str]:
         "numbers are the raw / aligned clock recall and the kick recall:"
     )
     out.append("")
+    out.append(
+        "*Kick recall* is measured only on the kicks the synchronisation rule found; kicks "
+        "the rule misses (e.g. blocked shots, soft touches) are not in its denominator, so "
+        "it is optimistic for the detector."
+    )
+    out.append("")
     rows = []
     for clock in ("raw", "aligned"):
         r = _recall_matrix(rec[clock], "pass+shot", (0.5, 1.0))["ALL"]
@@ -878,7 +884,8 @@ def _variant_markdown(summary: dict[str, Any]) -> list[str]:
     out.append(
         f"Of the {ag['n_synced_pass_shot']:,} synchronised passes and shots, "
         f"{ag['n_matched_synced']:,} have a candidate in the synced variant. Where the "
-        "rawclock variant (1.0 s) puts the label of the same event:"
+        "rawclock variant (1.0 s) puts the label of the same event (shares are of these "
+        f"{ag['n_matched_synced']:,} events):"
     )
     out.append("")
     rows = [

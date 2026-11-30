@@ -30,7 +30,7 @@ Where the outputs are
     LOMO predictions of one held-out match, written by ``evaluate.lomo_predict``
     (columns ``KEY_COLUMNS``, ``label``, ``fold``, ``proba_<class>``, ``pred``,
     ``pred_name``, ``fit_seconds``, ``_fingerprint``). ``cache_name`` is the
-    model's ``mdl.make_model(name).cache_name``. Read them validated against
+    model's ``models.make_model(name).cache_name``. Read them validated against
     the current dataset with ``load_lomo_predictions(model, variant)``.
 ``<cache-dir>/lomo_<variant>/<cache_name>__<match_id>.info.json``
     What the model chose on that fold (rule thresholds, XGBoost configuration).
@@ -227,7 +227,7 @@ def _frame_digest(X: pd.DataFrame) -> str:
 
 
 class GuardedFitPredict:
-    """``evaluate.FitPredict`` around ``mdl.make_model`` with checks, logs and fold info.
+    """``evaluate.FitPredict`` around ``models.make_model`` with checks, logs and fold info.
 
     * asserts that the model input is exactly ``FEATURE_NAMES`` (no key, label or
       ``cand_*`` column);
@@ -542,12 +542,18 @@ class _Counts:
         self.mat = units[self.cols].to_numpy(dtype=np.int64)
         self.idx = {c: i for i, c in enumerate(self.cols)}
         self.frame = pd.DataFrame({"_g": np.arange(len(units), dtype=np.int64)})
+        self._last: tuple[pd.DataFrame, np.ndarray] | None = None
 
     def __len__(self) -> int:
         return len(self.frame)
 
     def total(self, frame: pd.DataFrame) -> np.ndarray:
-        return self.mat[frame["_g"].to_numpy()].sum(axis=0)
+        """Column sums over the halves in ``frame`` (memoised for the last frame seen)."""
+        if self._last is not None and self._last[0] is frame:
+            return self._last[1]
+        tot = self.mat[frame["_g"].to_numpy()].sum(axis=0)
+        self._last = (frame, tot)  # holding the frame keeps its identity unique
+        return tot
 
 
 Metric = Callable[[pd.DataFrame], float]
@@ -1067,7 +1073,7 @@ def _run_config(cfg: Config, results: dict[str, dict[str, ModelResult]]) -> dict
                            "ignore_pretraining_limits=True); everything else library defaults",
             "context_cap": cfg.tabpfn_cap,
             "context_cap_rule": "class-stratified subsample of the training rows "
-                                "(mdl.stratified_subsample, seeded), >= 1 row per class",
+                                "(models.stratified_subsample, seeded), >= 1 row per class",
             "tabpfn_full_context_cap": None,
         },
         "xgboost": {

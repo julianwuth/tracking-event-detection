@@ -26,8 +26,12 @@ Method (per period, nothing crosses a period boundary)
 5. Non-maximum suppression with a bounded number of rounds: in each round a qualifying
    frame is accepted if it has the highest ``accel`` among the still active frames within
    ``merge_within_s``; accepted frames and their neighbours are then deactivated. Fixed
-   rounds (instead of an unbounded greedy pass) keep every decision local: a candidate
-   depends only on tracking within about 1.6 s of it (< the 2 s history/outcome windows).
+   rounds (instead of an unbounded greedy pass) keep every decision local. Worst case
+   with the defaults: 3 rounds of radius round(0.3 * 25) = 8 frames make a decision depend
+   on the qualifying status of frames within +-40 frames, and whether a frame qualifies
+   reads tracking within +-10 frames (the alive margin; kinematics +-6, player window +-5,
+   peak radius +-2 on top of the kinematics), so a candidate depends on tracking within
+   +-50 frames = 2.0 s of it: inside the +-2 s history / outcome windows.
 
 All operations are vectorised numpy / scipy.ndimage per period, deterministic.
 """
@@ -193,7 +197,7 @@ def ball_kinematics(match: MatchData, config: CandidateConfig | None = None) -> 
     """Per-frame smoothed ball kinematics of the whole match, computed period by period.
 
     Columns: frame_idx, period_id, t, x, y, z (smoothed), speed_before, speed_after, dv,
-    accel, dir_change_deg, ok. Tracking only. Also used by ``labels.snap_event_times``.
+    accel, dir_change_deg, ok. Tracking only. Diagnostic helper (``labels`` does not use it).
     """
     cfg = config or CandidateConfig()
     fr = match.frames

@@ -235,3 +235,21 @@ hours here, so TabPFN's context is capped at 3,000 rows (stratified subsample),
 which is the plan's own CPU assumption. An uncapped `tabpfn_full` is run on the
 7 LOMO folds only, to show what the cap costs. Full learning curves without the
 cap would need a GPU.
+
+## Dataset freeze for P5
+
+After the P3 post-review fixes (passes and shots of different players are no
+longer merged: 6,062 pass / 171 shot / 3,083 other scoring events; 1 candidate
+label changed in the primary variant, none in `rawclock`; docstrings and two
+tests added), the dataset used for all experiments is:
+
+| file | sha256 (first 16) |
+| --- | --- |
+| `data/dataset.parquet` (synced, 0.5 s) | `bd1e40486fe8f3cd` |
+| `data/dataset_rawclock.parquet` (1.0 s) | `884c64b5e9b8472a` |
+| `data/events_labelled.parquet` | `da4c39b8f8bbc53c` |
+| `data/events_labelled_rawclock.parquet` | `a9467a9e7f5dfbd8` |
+
+16,261 candidates. Labels, primary variant: 9,047 no_event / 5,713 pass / 138
+shot / 1,363 other. `rawclock`: 8,640 / 5,273 / 108 / 2,240. These post-review
+fixes are verified as part of the wave 3 review rather than a separate one.

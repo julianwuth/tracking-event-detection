@@ -443,3 +443,119 @@ def test_labelled_events_sync_columns_default() -> None:
     out = L.labelled_events(ev, "SYN", {1: 0.5})
     assert list(out["t_aligned"]) == pytest.approx(list(out["t"]))
     assert (out["sync_shift_s"] == 0.0).all() and not out["synced"].any()
+
+
+# --------------------------------------------------------------------------- review fixes
+
+
+def test_cotimed_passes_of_different_players_are_not_merged() -> None:
+    ev = raw_events(
+        [10.000, 10.016, 20.0, 20.0, 30.0, 30.02],
+        ["pass"] * 2 + ["pass", "shot"] + ["pass", "TacklingGame"],
+    )
+    ev["player_id"] = ["A", "B", "C", "C", "D", None]
+    out = L.labelled_events(ev, "SYN")
+    # two players' passes 16 ms apart: both kept
+    assert {"r0", "r1"} <= set(out["event_id"])
+    # same player's pass and shot at the same instant: one touch, the shot is kept
+    assert "r3" in set(out["event_id"]) and "r2" not in set(out["event_id"])
+    assert out.set_index("event_id").loc["r3", "merged_event_ids"] == "r2"
+    # an "other" event co-timed with a pass is still absorbed into it
+    assert "r5" not in set(out["event_id"])
+    assert out.set_index("event_id").loc["r4", "merged_event_ids"] == "r5"
+    assert len(out) == 4
+
+
+def test_cotimed_other_into_highest_priority_of_several_players() -> None:
+    ev = raw_events([5.0, 5.0, 5.0], ["pass", "shot", "OtherBallAction"])
+    ev["player_id"] = ["A", "B", "C"]
+    out = L.labelled_events(ev, "SYN").set_index("event_id")
+    assert list(out.index) == ["r0", "r1"]
+    assert out.loc["r1", "merged_event_ids"] == "r2"  # shot is the highest priority
+    assert out.loc["r0", "merged_event_ids"] == ""
+
+
+def test_estimate_time_offsets_player_aware_recovers_shift() -> None:
+    rng = np.random.default_rng(3)
+    n = 250 * FPS  # 250 s, one period
+    touches = np.sort(rng.choice(np.arange(50, n - 50, 60), 80, replace=False))
+    decoys = touches - 25  # 1.0 s before each touch another player is at the ball
+    fr = pd.DataFrame(
+        {
+            "frame_idx": np.arange(n),
+            "period_id": 1,
+            "t": np.arange(n) / FPS,
+            "ball_x": 0.0,
+            "ball_y": 0.0,
+            "ball_z": 0.0,
+            "ball_alive": True,
+            "ball_owning_team": "home",
+        }
+    )
+    pxy = np.full((n, 2, 2), 30.0, dtype=np.float32)
+    pxy[touches, 0] = 0.5  # P0 at the ball only at its own touches
+    pxy[decoys, 1] = 0.5  # P1 at the ball at the decoys
+    m = MatchData("SYN", fr, pxy, ("P0", "P1"), np.array(["home", "away"]), pd.DataFrame(), {})
+    frames = np.sort(np.concatenate([touches, decoys]))
+    c = pd.DataFrame({"match_id": "SYN", "period_id": 1, "frame_idx": frames, "t": frames / FPS})
+    # P0's passes are logged 0.6 s early (true offset +0.6 s), with small jitter
+    t_ev = touches / FPS - 0.6 + rng.normal(0, 0.03, touches.size)
+    ev = raw_events(list(t_ev), ["pass"] * touches.size)
+    ev["player_id"] = "P0"
+    off = L.estimate_time_offsets(c, ev, tolerance_s=0.12, match=m)
+    assert off[1] == pytest.approx(0.6, abs=0.041)
+    # with decoys 1 s before every touch the time-only estimate is ambiguous; the
+    # player-aware one must not land on the decoys (offset -0.4)
+    assert abs(off[1] + 0.4) > 0.2
+
+
+def _brute_force_best(ct: np.ndarray, et: np.ndarray, prio: np.ndarray, tol: float) -> tuple:
+    """Best (count, total |dt| on the 0.1 ms grid, total priority) over all matchings."""
+    import itertools
+
+    best = None
+    options = [
+        [None] + [j for j in range(ct.size) if abs(ct[j] - et[i]) <= tol + 1e-6]
+        for i in range(et.size)
+    ]
+    for assign in itertools.product(*options):
+        used = [a for a in assign if a is not None]
+        if len(used) != len(set(used)):
+            continue
+        cnt = len(used)
+        dt = sum(round(abs(ct[a] - et[i]) * 1e4) for i, a in enumerate(assign) if a is not None)
+        pr = sum(int(prio[i]) for i, a in enumerate(assign) if a is not None)
+        key = (-cnt, dt, pr)
+        if best is None or key < best:
+            best = key
+    return best
+
+
+def test_label_candidates_matches_brute_force_with_ties() -> None:
+    rng = np.random.default_rng(7)
+    names = np.array(["shot", "pass", "other"])
+    for case in range(300):
+        nc, ne = int(rng.integers(1, 6)), int(rng.integers(1, 6))
+        # coarse grids make exact ties in |dt| common
+        ct = np.sort(rng.integers(0, 12, nc) * 0.1)
+        et = rng.integers(0, 24, ne) * 0.05
+        lab = names[rng.integers(0, 3, ne)]
+        tol = float(rng.choice([0.1, 0.2, 0.3]))
+        c = cands(list(ct))
+        c["frame_idx"] = np.arange(nc)  # unique keys even for equal times
+        e = events(list(et), list(lab))
+        out = L.label_candidates(c, e, tol)
+        m = out.dropna(subset=["event_id"])
+        assert m["event_id"].is_unique
+        e_idx = {eid: i for i, eid in enumerate(e["event_id"])}
+        prio = np.array([L.CLASS_PRIORITY[x] for x in lab])
+        got = (
+            -len(m),
+            sum(
+                round(abs(t - et[e_idx[i]]) * 1e4)
+                for t, i in zip(m["t"], m["event_id"], strict=True)
+            ),
+            sum(int(prio[e_idx[i]]) for i in m["event_id"]),
+        )
+        assert (np.abs(m["event_dt"]) <= tol + 1e-6).all()
+        assert got == _brute_force_best(ct, et, prio, tol), (case, ct, et, lab, tol)
