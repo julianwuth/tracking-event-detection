@@ -93,6 +93,12 @@ PLANNED_LOMO: dict[str, tuple[str, ...]] = {
     "synced": (*CORE_MODELS, "tabpfn_full"),
     "rawclock": CORE_MODELS,
 }
+# Paired LOMO differences in lomo_metrics.json ('<a>_minus_<b>'), reported when both have folds.
+PAIRED_LOMO: tuple[tuple[str, str], ...] = (
+    ("tabpfn", "xgboost"),
+    ("tabpfn_full", "tabpfn"),
+    ("tabpfn_full", "xgboost"),
+)
 ROW_SIZES: tuple[int | None, ...] = (100, 300, 1000, 3000, None)
 MATCH_SIZES: tuple[int, ...] = (1, 2, 3, 4, 5, 6)
 N_BOOT = 1000
@@ -821,6 +827,7 @@ def _dataset_block(data: VariantData) -> dict[str, Any]:
 def _lomo_report(
     cfg: Config, datas: dict[str, VariantData | None], missing: list[str]
 ) -> tuple[dict[str, Any], dict[str, dict[str, ModelResult]]]:
+    pairs = ", ".join(f"{a}_minus_{b}" for a, b in PAIRED_LOMO)
     out: dict[str, Any] = {
         "description": (
             "Leave-one-match-out results. 'candidate': per-class precision / recall / F1 / "
@@ -828,7 +835,11 @@ def _lomo_report(
             f"{list(CLASS_NAMES)}. 'end_to_end': labelled events matched one-to-one to "
             "predicted candidates of the same class within tolerance_s (events without any "
             f"candidate are misses), macro F1 over {list(EVENT_CLASSES)}. ci95: percentile "
-            "bootstrap resampling match halves (match_id, period_id)."
+            "bootstrap resampling match halves (match_id, period_id). 'paired' holds the pairs "
+            f"{pairs} (a pair is absent while either model has no cached fold): model a minus "
+            "model b on the folds both have ('folds'), for candidate and end-to-end macro F1 "
+            "and pass F1, with both models' values, 'difference' and its ci95, both models "
+            "scored on the same resampled match halves."
         ),
         "class_names": list(CLASS_NAMES),
         "event_classes": list(EVENT_CLASSES),
@@ -854,7 +865,7 @@ def _lomo_report(
                 missing.append(f"lomo/{variant}/{name}: folds missing {res.folds_missing}")
             results[variant][name] = res
             vblock["models"][name] = _model_block(cfg, data, res)
-        for a, b in (("tabpfn", "xgboost"), ("tabpfn_full", "tabpfn")):
+        for a, b in PAIRED_LOMO:
             if a in results[variant] and b in results[variant]:
                 vblock["paired"][f"{a}_minus_{b}"] = _paired_block(
                     cfg, results[variant][a], results[variant][b]
@@ -871,17 +882,26 @@ def _curve_report(
             "Learning curves (evaluate.learning_curve_by_rows / _by_matches): macro F1 "
             "(4 classes, candidate level) on one held-out match per repeat, against the "
             "number of training rows (size null = all rows of the 6 training matches) or "
-            "training matches. 'rows' holds every (model, curve, repeat, size) point; "
-            "'summary' the mean / std (ddof 1) / n over repeats; 'paired_tabpfn_minus_xgboost' "
-            "the per-repeat difference on identical splits."
+            "training matches. 'rows' holds every (model, curve, repeat, size) point with "
+            "repeat < repeats_planned and size in 'sizes'; 'summary' the mean / std (ddof 1) / "
+            "n over the repeats each model has finished (models can differ in n during a "
+            "partial run); 'summary_common_repeats' the same statistics restricted, per curve "
+            "and size, to the repeats that every model present in that curve has finished for "
+            "that size ('repeats' lists them; a point without such a repeat is left out), so "
+            "models are compared on the same draws; 'paired_tabpfn_minus_xgboost' "
+            "the per-repeat difference on identical splits. 'repeats_cached_beyond_planned': "
+            "number of cached points (all variants) left out because their repeat is >= "
+            "repeats_planned or their size is not in 'sizes'."
         ),
         "seed": cfg.seed,
         "repeats_planned": cfg.repeats,
+        "repeats_cached_beyond_planned": 0,
         "sizes": {"rows": list(cfg.row_sizes), "matches": list(cfg.match_sizes)},
         "tabpfn_context_cap": cfg.tabpfn_cap,
         "smoke": cfg.smoke,
         "variants": {},
     }
+    beyond = 0
     for variant in VARIANTS:
         data = datas.get(variant)
         if data is None:
@@ -891,7 +911,9 @@ def _curve_report(
         for curve in ("rows", "matches"):
             planned = cfg.repeats * len(_curve_sizes(cfg, curve))
             for name in CORE_MODELS:
-                got = _cached_curve_rows(cfg, data, curve, name)
+                cached = _cached_curve_rows(cfg, data, curve, name)
+                got = _planned_curve_rows(cfg, cached, curve)
+                beyond += len(cached) - len(got)
                 if variant == "synced" and len(got) < planned:
                     missing.append(
                         f"curve_{curve}/{variant}/{name}: "
@@ -934,8 +956,47 @@ def _curve_report(
                 {**rec, "size": None if pd.isna(rec["size"]) else int(rec["size"])}
                 for rec in summary.astype(object).to_dict("records")
             ],
+            "summary_common_repeats": _common_repeat_summary(df),
             "paired_tabpfn_minus_xgboost": paired,
         }
+    out["repeats_cached_beyond_planned"] = beyond
+    return out
+
+
+def _planned_curve_rows(
+    cfg: Config, rows: list[dict[str, Any]], curve: str
+) -> list[dict[str, Any]]:
+    """The cached rows a report covers: repeat < ``cfg.repeats`` and a configured size."""
+    sizes = {evaluate._size_key(s) for s in _curve_sizes(cfg, curve)}
+    return [r for r in rows if int(r["repeat"]) < cfg.repeats and _size_of(r, curve) in sizes]
+
+
+def _common_repeat_summary(df: pd.DataFrame) -> list[dict[str, Any]]:
+    """``summary`` restricted, per curve and size, to the repeats every model of the curve has.
+
+    ``df`` holds the report's curve rows (``model`` = model name, ``size`` as in
+    ``_size_of``). A model counts as present in a curve if it has any row in it;
+    a (curve, size) point keeps the repeats that all those models finished for
+    that size and is left out when there is none. Each record adds ``repeats``.
+    """
+    work = df.assign(_size=df["size"].astype("Int64"), _repeat=df["repeat"].astype(int))
+    keep = np.zeros(len(work), dtype=bool)
+    used: dict[tuple[str, int | None], list[int]] = {}
+    for curve, cdf in work.groupby("curve", sort=False):
+        models = sorted(set(cdf["model"]))
+        for size, g in cdf.groupby("_size", dropna=False, sort=False):
+            common = set.intersection(
+                *(set(g.loc[g["model"] == m, "_repeat"]) for m in models)
+            )
+            used[(str(curve), None if pd.isna(size) else int(size))] = sorted(common)
+            keep[work.index.get_indexer(g.index[g["_repeat"].isin(common)])] = True
+    summary = evaluate.summarise_learning_curve(
+        work.loc[keep, list(evaluate.LEARNING_CURVE_COLUMNS)]
+    )
+    out = []
+    for rec in summary.astype(object).to_dict("records"):
+        size = None if pd.isna(rec["size"]) else int(rec["size"])
+        out.append({**rec, "size": size, "repeats": used[(str(rec["curve"]), size)]})
     return out
 
 

@@ -174,7 +174,10 @@ def test_all_stages_write_documented_results(tmp_path, fake_models) -> None:
     assert lomo["variants"]["rawclock"]["models"]["tabpfn"]["end_to_end"]["tolerance_s"] == 1.0
     assert set(e2e["per_class"]) == set(EVENT_CLASSES)
     assert set(block["per_fold"]) == set(MATCHES)
-    for key in ("tabpfn_minus_xgboost", "tabpfn_full_minus_tabpfn"):
+    assert set(syn["paired"]) == {"tabpfn_minus_xgboost", "tabpfn_full_minus_tabpfn",
+                                  "tabpfn_full_minus_xgboost"}
+    assert set(lomo["variants"]["rawclock"]["paired"]) == {"tabpfn_minus_xgboost"}
+    for key in syn["paired"]:
         pair = syn["paired"][key]
         for metric in ("candidate_macro_f1", "candidate_pass_f1", "end_to_end_macro_f1",
                        "end_to_end_pass_f1"):
@@ -193,6 +196,11 @@ def test_all_stages_write_documented_results(tmp_path, fake_models) -> None:
     assert len(v["paired_tabpfn_minus_xgboost"]) == len(cfg.row_sizes) + len(cfg.match_sizes)
     for s in v["summary"]:
         assert s["n"] == cfg.repeats
+    # every model has the same repeats: the common-repeat summary equals the summary
+    assert [{k: x for k, x in s.items() if k != "repeats"} for s in v["summary_common_repeats"]] \
+        == v["summary"]
+    assert all(s["repeats"] == list(range(cfg.repeats)) for s in v["summary_common_repeats"])
+    assert curve["repeats_cached_beyond_planned"] == 0
 
     err = read(cfg, "error_analysis.json")
     assert err["available"]
@@ -322,6 +330,144 @@ def test_report_on_partial_caches_lists_missing(tmp_path, fake_models) -> None:
     n_events = models["tabpfn"]["end_to_end"]["n_events"]
     _, ev = make_dataset()
     assert n_events == int((ev["match_id"] != "J03WMX").sum())
+
+
+PAIR_METRICS = ("candidate_macro_f1", "candidate_pass_f1", "end_to_end_macro_f1",
+                "end_to_end_pass_f1")
+
+
+def _direct_scores(cfg: rx.Config, name: str) -> dict[str, float]:
+    """Pooled LOMO scores of one model recomputed from its cached fold files."""
+    files = sorted((cfg.cache_dir / "lomo_synced").glob(f"fake-{name}-*__*.parquet"))
+    preds = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    _, ev = make_dataset()
+    ev = ev.loc[ev["match_id"].isin(set(preds["match_id"]))]
+    cand = evaluate.classification_metrics(preds["label"].to_numpy(), preds["pred"].to_numpy())
+    e2e = evaluate.end_to_end_metrics(
+        ev[["match_id", "period_id", "t", "label_name"]], preds, tolerance_s=0.5
+    )
+    return {
+        "candidate_macro_f1": cand["macro_f1"],
+        "candidate_pass_f1": cand["per_class"]["pass"]["f1"],
+        "end_to_end_macro_f1": e2e["macro_f1"],
+        "end_to_end_pass_f1": e2e["per_class"]["pass"]["f1"],
+    }
+
+
+def test_tabpfn_full_minus_xgboost_pair(tmp_path, fake_models) -> None:
+    write_data(tmp_path / "data")
+    cfg = make_cfg(tmp_path)
+    rx.run_stage(cfg, "lomo")
+    rx.run_stage(cfg, "tabpfn_full")
+    lomo = read(cfg, "lomo_metrics.json")
+    syn = lomo["variants"]["synced"]
+    pair = syn["paired"]["tabpfn_full_minus_xgboost"]
+    assert "tabpfn_full_minus_xgboost" in lomo["description"]
+    # same structure as the existing pairs
+    old = syn["paired"]["tabpfn_minus_xgboost"]
+    assert set(pair) == set(old) == {"comparison", "folds", *PAIR_METRICS}
+    assert pair["comparison"] == "tabpfn_full minus xgboost"
+    assert pair["folds"] == list(MATCHES)
+    full, xgb = _direct_scores(cfg, "tabpfn_full"), _direct_scores(cfg, "xgboost")
+    for m in PAIR_METRICS:
+        e = pair[m]
+        assert set(e) == {"tabpfn_full", "xgboost", "difference", "ci95", "n_halves"}
+        assert e["n_halves"] == 2 * len(MATCHES)
+        assert e["tabpfn_full"] == round(full[m], 4) and e["xgboost"] == round(xgb[m], 4)
+        assert e["difference"] == round(full[m] - xgb[m], 4)
+        assert e["difference"] != 0  # the fake models disagree, so the check is not vacuous
+        lo, hi = e["ci95"]
+        assert lo <= e["difference"] <= hi
+    # the pair's model values are the models' own pooled scores
+    assert pair["candidate_macro_f1"]["tabpfn_full"] == \
+        syn["models"]["tabpfn_full"]["candidate"]["macro_f1"]
+    assert pair["end_to_end_pass_f1"]["xgboost"] == \
+        syn["models"]["xgboost"]["end_to_end"]["per_class"]["pass"]["f1"]
+
+    # only the folds both models have: one xgboost fold missing
+    next((cfg.cache_dir / "lomo_synced").glob("fake-xgboost-*__J03WMX.parquet")).unlink()
+    rx.report(cfg)
+    pair = read(cfg, "lomo_metrics.json")["variants"]["synced"]["paired"][
+        "tabpfn_full_minus_xgboost"]
+    assert pair["folds"] == [m for m in MATCHES if m != "J03WMX"]
+    assert pair["candidate_macro_f1"]["n_halves"] == 2 * (len(MATCHES) - 1)
+
+    # absent (not an error) when either model is missing
+    for f in (cfg.cache_dir / "lomo_synced").glob("fake-xgboost-*.parquet"):
+        f.unlink()
+    rx.report(cfg)
+    paired = read(cfg, "lomo_metrics.json")["variants"]["synced"]["paired"]
+    assert set(paired) == {"tabpfn_full_minus_tabpfn"}
+    for f in (cfg.cache_dir / "lomo_synced").glob("fake-tabpfn_full-*.parquet"):
+        f.unlink()
+    rx.report(cfg)
+    assert read(cfg, "lomo_metrics.json")["variants"]["synced"]["paired"] == {}
+
+
+def test_summary_common_repeats_on_partial_run(tmp_path, fake_models) -> None:
+    """The reviewer's L1 scenario: 2 repeats for all models, a third for rules and xgboost."""
+    write_data(tmp_path / "data")
+    cfg = make_cfg(tmp_path, repeats=2)
+    rx.run_stage(cfg, "curve_matches")
+    cfg3 = replace(cfg, repeats=3)
+    rx.run_stage(replace(cfg3, models=("rules", "xgboost")), "curve_matches")
+    rx.report(cfg3)
+    v = read(cfg3, "learning_curve.json")["variants"]["synced"]
+    n = {s["model"]: s["n"] for s in v["summary"]}
+    assert n == {"rules": 3, "xgboost": 3, "tabpfn": 2}  # unchanged: own repeats per model
+    common = v["summary_common_repeats"]
+    assert len(common) == 3 * len(cfg.match_sizes)
+    rows = pd.DataFrame(v["rows"])
+    for s in common:
+        assert s["n"] == 2 and s["repeats"] == [0, 1]
+        sel = rows.loc[(rows["model"] == s["model"]) & (rows["curve"] == "matches")
+                       & (rows["size"] == s["size"]) & (rows["repeat"] < 2), "macro_f1"]
+        assert len(sel) == 2
+        assert s["macro_f1_mean"] == pytest.approx(sel.mean(), abs=1e-4)
+        assert s["macro_f1_std"] == pytest.approx(sel.std(ddof=1), abs=1e-4)
+    # the paired block already used common repeats only
+    assert all(p["n_repeats"] == 2 for p in v["paired_tabpfn_minus_xgboost"])
+    assert "summary_common_repeats" in read(cfg3, "learning_curve.json")["description"]
+
+    # a size one model lacks entirely has no common repeat and is left out
+    df = rows.loc[~((rows["model"] == "tabpfn") & (rows["size"] == 3))]
+    sizes = {(s["model"], s["size"]) for s in rx._common_repeat_summary(df)}
+    assert sizes == {(m, k) for m in ("rules", "xgboost", "tabpfn") for k in (1, 2)}
+
+
+def test_report_covers_only_planned_repeats_and_sizes(tmp_path, fake_models) -> None:
+    write_data(tmp_path / "data")
+    cfg = make_cfg(tmp_path, repeats=3)
+    rx.run_stage(cfg, "curve_rows")
+    n_sizes = len(cfg.row_sizes)
+
+    # fewer repeats than cached: repeat 2 left out and counted
+    cfg2 = replace(cfg, repeats=2)
+    rx.report(cfg2)
+    curve = read(cfg2, "learning_curve.json")
+    v = curve["variants"]["synced"]
+    assert curve["repeats_planned"] == 2
+    assert curve["repeats_cached_beyond_planned"] == 3 * n_sizes
+    assert len(v["rows"]) == 3 * 2 * n_sizes
+    assert {r["repeat"] for r in v["rows"]} == {0, 1}
+    assert all(s["n"] == 2 for s in v["summary"])
+    assert all(p["n_repeats"] == 2 for p in v["paired_tabpfn_minus_xgboost"])
+    assert not any(m.startswith("curve_rows/") for m in curve["missing"])
+
+    # a size that is no longer configured is left out and counted
+    cfg_sizes = replace(cfg, row_sizes=(30, None))
+    rx.report(cfg_sizes)
+    curve = read(cfg_sizes, "learning_curve.json")
+    v = curve["variants"]["synced"]
+    assert curve["repeats_cached_beyond_planned"] == 3 * 3 * 1
+    assert {r["size"] for r in v["rows"]} == {30, None}
+    assert {s["size"] for s in v["summary"]} == {30, None}
+
+    # report with the cached repeats and sizes: nothing left out
+    rx.report(cfg)
+    curve = read(cfg, "learning_curve.json")
+    assert curve["repeats_cached_beyond_planned"] == 0
+    assert len(curve["variants"]["synced"]["rows"]) == 3 * 3 * n_sizes
 
 
 def test_report_with_nothing_cached(tmp_path, fake_models) -> None:

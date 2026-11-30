@@ -72,7 +72,7 @@ def _paired_entry(a: str, b: str, diff: float) -> dict[str, Any]:
 
 def make_paired(models: tuple[str, ...]) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    for a, b in (("tabpfn", "xgboost"), ("tabpfn_full", "tabpfn")):
+    for a, b in (("tabpfn", "xgboost"), ("tabpfn_full", "tabpfn"), ("tabpfn_full", "xgboost")):
         if a in models and b in models:
             out[f"{a}_minus_{b}"] = {
                 "comparison": f"{a} minus {b}", "folds": MATCHES,
@@ -553,7 +553,7 @@ def test_paired_difference_partial(tmp_path: Path) -> None:
     ):
         fig = vz.paired_difference_figure(lomo, curve)
         _png_ok(fig, tmp_path, f"paired_{name}")
-        text = vz.figure_text(fig)
+        text = " ".join(vz.figure_text(fig).split())  # footnote lines are wrapped
         assert "Partial results" in text, name
         for e in expect:
             assert e in text, (name, e)
@@ -562,6 +562,53 @@ def test_paired_difference_partial(tmp_path: Path) -> None:
     assert "−0.003" in full and "+0.002" in full  # values as stored
     pts = vz.curve_paired_points(make_curve(repeats=3))
     assert len(pts) == 11 and (pts["size_key"] == -1).sum() == 1
+
+
+def test_paired_difference_with_and_without_full_vs_xgboost(tmp_path: Path) -> None:
+    key = "tabpfn_full_minus_xgboost"
+    label = "TabPFN without cap minus XGBoost"
+    curve = make_curve(repeats=10)
+    # with the pair: three groups in (a), the new one in the uncapped model's colour
+    lomo = make_lomo()
+    entry = lomo["variants"]["synced"]["paired"][key]["end_to_end_pass_f1"]
+    entry["difference"], entry["ci95"] = 0.0056, [0.0022, 0.0092]
+    fig = vz.paired_difference_figure(lomo, curve)
+    _png_ok(fig, tmp_path, "paired_three")
+    text = vz.figure_text(fig)
+    for _, glabel, _ in vz.PAIRED_LOMO:
+        assert glabel in text
+    assert "Partial results" not in text
+    for mkey, _ in vz.PAIRED_METRICS:
+        segs = _segments(fig, f"ci:paired:{key}:{mkey}")
+        assert len(segs) == 1
+        assert mcolors.to_hex(next(
+            c for ax in fig.axes for c in ax.collections
+            if c.get_gid() == f"ci:paired:{key}:{mkey}").get_color()[0]) \
+            == vz.MODEL_COLORS["tabpfn_full"].lower()
+    seg = _segments(fig, f"ci:paired:{key}:end_to_end_pass_f1")[0]
+    assert sorted(seg[:, 0]) == pytest.approx([0.0022, 0.0092])
+    assert "+0.006" in text
+    three_height = fig.get_figheight()
+
+    # without it (e.g. a results file written before the pair existed): skipped, named
+    lomo = make_lomo()
+    del lomo["variants"]["synced"]["paired"][key]
+    fig = vz.paired_difference_figure(lomo, curve)
+    _png_ok(fig, tmp_path, "paired_two")
+    text = " ".join(vz.figure_text(fig).split())  # footnote lines are wrapped
+    assert label not in text.replace(f"not shown in (a): {label}", "")
+    assert f"Partial results: no paired result yet, not shown in (a): {label}." in text
+    assert "TabPFN without cap minus TabPFN" in text
+    assert not _segments(fig, f"ci:paired:{key}:candidate_macro_f1")
+    assert len(_segments(fig, "ci:paired:tabpfn_full_minus_tabpfn:candidate_macro_f1")) == 1
+    assert fig.get_figheight() == 6.0 < three_height
+
+    # without the uncapped model at all: both of its pairs are named as not yet run
+    fig = vz.paired_difference_figure(make_lomo(models=("rules", "xgboost", "tabpfn")), curve)
+    text = " ".join(vz.figure_text(fig).split())
+    assert ("TabPFN without context cap not yet run (not shown in (a): "
+            "TabPFN without cap minus XGBoost, TabPFN without cap minus TabPFN)") in text
+    assert "TabPFN minus XGBoost" in text
 
 
 def test_clip_caption_counts() -> None:

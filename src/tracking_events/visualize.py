@@ -31,7 +31,8 @@ Outputs (``figures/``, committed; every file is written deterministically, no ti
 ``paired_difference.png``
     TabPFN minus XGBoost on identical splits, on a symmetric axis around zero:
     (a) LOMO paired differences with bootstrap intervals, from ``lomo_metrics.json``
-    ``variants.synced.paired`` (``tabpfn_minus_xgboost``, ``tabpfn_full_minus_tabpfn``;
+    ``variants.synced.paired`` (``tabpfn_minus_xgboost``, ``tabpfn_full_minus_xgboost``,
+    ``tabpfn_full_minus_tabpfn``, each shown when present;
     ``{candidate,end_to_end}_{macro,pass}_f1``: ``difference``, ``ci95``); (b, c)
     learning-curve differences in macro F1 per training size, from
     ``learning_curve.json`` ``variants.synced.paired_tabpfn_minus_xgboost``
@@ -1061,6 +1062,7 @@ def _confusion_figure(lomo: Mapping[str, Any] | None, variant: str) -> Figure:
 PAIRED_LOMO: tuple[tuple[str, str, str], ...] = (
     # (key in lomo_metrics.json paired block, label, model whose colour marks it)
     ("tabpfn_minus_xgboost", "TabPFN minus XGBoost", "tabpfn"),
+    ("tabpfn_full_minus_xgboost", "TabPFN without cap minus XGBoost", "tabpfn_full"),
     ("tabpfn_full_minus_tabpfn", "TabPFN without cap minus TabPFN", "tabpfn_full"),
 )
 PAIRED_METRICS: tuple[tuple[str, str], ...] = (
@@ -1104,9 +1106,14 @@ def paired_difference_figure(
 
 def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str, Any] | None,
                               variant: str) -> Figure:
-    fig = _new_figure(FIG_WIDTH_IN, 6.0)
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.25, 1, 1], left=0.135, right=0.985, top=0.8,
-                          bottom=0.3, wspace=0.22)
+    paired = ((lomo or {}).get("variants", {}).get(variant, {}) or {}).get("paired") or {}
+    present = [(k, lab, m) for k, lab, m in PAIRED_LOMO if k in paired]
+    # 6 in tall up to two groups in (a); each further group adds 1.5 in of axes height
+    # (title band and footnote band stay 1.2 in and 1.8 in).
+    height = 6.0 + 1.5 * max(0, len(present) - 2)
+    fig = _new_figure(FIG_WIDTH_IN, height)
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.25, 1, 1], left=0.135, right=0.985,
+                          top=1.0 - 1.2 / height, bottom=1.8 / height, wspace=0.22)
     ax_a = fig.add_subplot(gs[0, 0])
     ax_b = fig.add_subplot(gs[0, 1])
     ax_c = fig.add_subplot(gs[0, 2], sharey=ax_b)
@@ -1114,8 +1121,6 @@ def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str
     partial: list[str] = []
 
     # (a) LOMO paired differences
-    paired = ((lomo or {}).get("variants", {}).get(variant, {}) or {}).get("paired") or {}
-    present = [(k, lab, m) for k, lab, m in PAIRED_LOMO if k in paired]
     ax_a.set_title("(a) Leave-one-match-out: paired difference", fontsize=10, fontweight="bold")
     ax_a.axvline(0, color="#555555", lw=0.9, zorder=1)
     ax_a.grid(axis="x", color=GRID, lw=0.7)
@@ -1133,7 +1138,7 @@ def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str
             if gi:
                 ax_a.axhline(y + 0.5, color=GRID, lw=0.8)
             header_y = y
-            y -= 0.9
+            y -= 1.1  # room for the first row's value label below the group header
             for mkey, mlabel in PAIRED_METRICS:
                 entry = block.get(mkey)
                 if not entry or entry.get("difference") is None:
@@ -1169,8 +1174,16 @@ def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str
             "lines: bootstrap 95% interval of that difference (both models scored on the same "
             "resampled match halves" + (f", {n_halves} halves" if n_halves else "") + ")."
         )
-        if "tabpfn_full_minus_tabpfn" not in paired:
-            partial.append("TabPFN without context cap not yet run (no second group in (a))")
+        absent = [(k, lab) for k, lab, _ in PAIRED_LOMO if k not in paired]
+        lomo_models = ((lomo or {}).get("variants", {}).get(variant, {}) or {}).get("models") or {}
+        no_full = [lab for k, lab in absent
+                   if k.startswith("tabpfn_full_") and "tabpfn_full" not in lomo_models]
+        other = [lab for _, lab in absent if lab not in no_full]
+        if no_full:
+            partial.append("TabPFN without context cap not yet run (not shown in (a): "
+                           + ", ".join(no_full) + ")")
+        if other:
+            partial.append("no paired result yet, not shown in (a): " + ", ".join(other))
     ax_a.set_xlabel("F1 difference (first minus second model)\n"
                     "← second model better    first model better →", fontsize=8.5)
 
