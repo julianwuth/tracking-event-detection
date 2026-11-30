@@ -1,0 +1,85 @@
+# NOTES: decisions and deviations from PLAN.md
+
+Running log kept by the coordinator. Newest entries at the bottom of each section.
+
+## P0 pre-flight (coordinator)
+
+**Environment.** Python 3.13, 4 vCPU, 15 GB RAM, no GPU. kloppy 3.19.1,
+tabpfn 10.3.0 (default weights: TabPFN v3.5, `tabpfn-v3.5-20260909`), xgboost 3.4.1,
+torch 2.15 CPU.
+
+**Acceptance check (both printed by `scripts/preflight.py`, `make preflight`).**
+
+- kloppy: match J03WPY loads from the Hugging Face mirror (1,572 events; full
+  tracking is 146,211 frames at 25 fps, ~100 s and ~4 GB peak RAM to parse one match).
+- TabPFN: fit + predict on 200 random rows in 16.5 s (includes the weight download).
+
+**Blocked host found and fixed.** The first TabPFN fit failed with
+`TabPFNLicenseError: Could not reach the license server`. The licence check calls
+`api.priorlabs.ai`, which the environment's network policy refused
+(`403 agent proxy: no rule or network setting allows this host`). The host was
+added to the environment allowlist (the user had asked for this to be requested);
+the weights themselves come from `huggingface.co`, which was already allowed.
+Allowlist is now: `huggingface.co`, `*.huggingface.co`, `*.hf.co`, `api.priorlabs.ai`.
+
+**Gated-weights fallback not needed.** The licence was accepted and the token
+works, so the current default weights (v3.5, non-commercial licence) are used
+instead of the TabPFN-2 fallback.
+
+**Compute risk signal.** PLAN signal is "one fit and predict at 3,000 rows takes
+more than 10 minutes". Measured on this machine (30 features, 4 classes):
+
+| train rows | test rows | fit + predict |
+| --- | --- | --- |
+| 1,000 | 1,000 | 32 s |
+| 3,000 | 3,000 | 108 s |
+
+Signal not triggered; the 1,000-row / 3-repeat fallback is not used.
+
+**Secrets and caches.** TabPFN weights live in `/root/.cache/tabpfn/` (outside
+the repo). `.gitignore` covers `data/`, `*.safetensors`, `*.ckpt`, `.cache/`,
+`.env*`, `logs/`, `results/cache/`, `*.parquet`. The token is only ever read
+from the environment by the tabpfn library; no script prints it.
+
+**Repo settings.** `.claude/settings.json` (pushed by the user during P0) is
+merged into the working branch; commits use the attribution trailers it sets.
+
+## Interface decisions fixed in P0 (`src/tracking_events/schema.py`)
+
+Where PLAN.md was open, the simplest reading was taken:
+
+1. **Coordinates:** metres, origin at pitch centre, and the home team attacks
+   towards +x in *both* periods (period flipped in the data layer). This makes
+   "distance to goal" a pure function of position and team.
+2. **Time base:** `t` = seconds since period start for both frames and events;
+   `frame_idx` is contiguous per match. Nothing is computed across a period boundary.
+3. **Classes:** `no_event`, `pass`, `shot`, `other` (in this order everywhere).
+4. **Macro F1:** candidate-level macro F1 averages all 4 classes; the end-to-end
+   macro F1 averages the 3 event classes (there is no "no event" end to end).
+5. **Feature window:** features may read tracking in `[t - 2 s, t + 2 s]` only
+   (the plan fixes only the +2 s outcome window; the -2 s history bound is ours).
+6. **Features use tracking only.** `ball_alive` is allowed because the plan lists
+   a "ball in play flag". `ball_owning_team` (a possession flag in the tracking
+   feed that is operator-annotated) is *not* allowed as a feature: it would leak
+   human event annotation into a "tracking only" model.
+7. **Learning curve draws:** each of the 10 repeats draws one held-out test
+   match and nested training subsets from the other six, identical for every
+   model. (The plan does not say which match is the test match per draw.)
+8. **TabPFN context:** capped at 3,000 training rows per fit (PLAN constraint
+   for CPU); larger training sets are subsampled, stratified by class.
+
+## Open question from PLAN.md
+
+*Does the dataset mark the ball out of play in the tracking frames?* Yes, at
+first look: kloppy exposes a per-frame `ball_state` (ALIVE / DEAD) for the
+tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
+
+## Early risk flags
+
+- **Shots:** J03WPY has 26 labelled shots. If the other matches are similar the
+  total is under the plan's ~200 threshold, which triggers the "report shots with
+  wide intervals, make pass detection the headline" fallback. P1 to confirm.
+
+## Package log
+
+(filled in as packages pass review)

@@ -36,3 +36,14 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Prediction / learning-curve caches (recomputable; final results/*.json are committed)
+results/cache/
+
+# Hugging Face / TabPFN caches if ever redirected into the repo
+.hf_cache/
+hf_cache/
+tabpfn_cache/
+*.parquet
+*.npy
+*.npz
