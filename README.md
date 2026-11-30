@@ -6,12 +6,12 @@ The answer below comes from 7 open Bundesliga and 2. Bundesliga matches (25 fps 
 
 <!-- BEGIN GENERATED: headline -->
 
-*Result files generated 2026-11-30T17:03:01+00:00. Still missing: 4 item(s) of the planned run; see the notes under each table.*
+*Result files generated 2026-11-30T18:00:57+00:00. Still missing: 6 item(s) of the planned run; see the notes under each table.*
 
-- **Passes are detected well.** End to end, the two highest-scoring models, TabPFN (3,000-row context) and XGBoost, find labelled passes within 0.5 s with F1 0.88 [0.87, 0.89] and 0.88 [0.87, 0.89] (leave-one-match-out, bootstrap 95% intervals in brackets; the paired interval of their difference contains 0); candidate-level pass F1 0.90 [0.89, 0.91] and 0.90 [0.89, 0.91]; the rule baseline reaches 0.78.
-- **Shots are uncertain:** only 171 labelled shots in 7 matches; end-to-end shot F1 (with wide intervals) is 0.66 [0.60, 0.72] for TabPFN (3,000-row context) and 0.61 [0.55, 0.67] for XGBoost; the intervals overlap, so the shot ranking is not settled.
+- **Passes are detected well.** End to end, the highest-scoring model, TabPFN (full context), finds labelled passes within 0.5 s with F1 0.89 [0.88, 0.90] (leave-one-match-out, bootstrap 95% intervals in brackets); candidate-level pass F1 0.91 [0.90, 0.92]; the rule baseline reaches 0.78.
+- **Shots are uncertain:** only 171 labelled shots in 7 matches; end-to-end shot F1 (with wide intervals) is 0.67 [0.60, 0.74] for TabPFN (full context), 0.66 [0.60, 0.72] for TabPFN (3,000-row context) and 0.61 [0.55, 0.67] for XGBoost; the intervals overlap, so the shot ranking is not settled.
 - **"Other" on-ball events (duels, tackles, clearances) are weak:** the best end-to-end F1 is 0.24, from the rule baseline, and the rule baseline beats both learned models on this class (they reach 0.09 and 0.05). This class keeps the noisy event clock, so it pulls every macro F1 down.
-- **Full training size:** TabPFN (3,000-row context) and XGBoost are statistically indistinguishable on the 7 held-out matches both have: the paired 95% interval of TabPFN minus XGBoost contains 0 for every metric (end-to-end pass F1 +0.002 [-0.003, +0.006]; candidate-level macro F1 -0.003 [-0.025, +0.022]). TabPFN without the context cap: not yet run.
+- **Full training size:** TabPFN (3,000-row context) and XGBoost are statistically indistinguishable on the 7 held-out matches both have: the paired 95% interval of TabPFN minus XGBoost contains 0 for every metric (end-to-end pass F1 +0.002 [-0.003, +0.006]; candidate-level macro F1 -0.003 [-0.025, +0.022]). Without the context cap: TabPFN (full context) minus TabPFN (3,000-row context), paired on the 7 held-out matches both have: end-to-end pass F1: full context ahead by 0.004 [+0.002, +0.006]; end-to-end macro F1: no clear difference, +0.007 [-0.010, +0.023]; candidate-level pass F1: full context ahead by 0.004 [+0.001, +0.007]; candidate-level macro F1: no clear difference, +0.006 [-0.010, +0.023].
 - **Data efficiency (learning curve, one held-out match per repeat, the same for every model; repeats won by TabPFN in brackets):** By training rows (3 of 10 planned repeats), TabPFN reaches 95% of its own best mean macro F1 at 3,000 rows and XGBoost at 3,000 rows. Mean macro F1 of TabPFN vs XGBoost: above at 100 rows (3/3) and 300 rows (3/3); below at 1,000 rows (1/3), 3,000 rows (1/3) and all rows (0/3). Mean pass F1 of TabPFN vs XGBoost: above at 100 rows (3/3), 300 rows (3/3), 1,000 rows (3/3) and 3,000 rows (3/3); level at all rows (1/3). By training matches (3 of 10 planned repeats), TabPFN reaches 95% of its own best mean macro F1 at 3 matches and XGBoost at 2 matches. Mean macro F1 of TabPFN vs XGBoost: above at 1 match (3/3); below at 2 matches (0/3), 3 matches (0/3), 4 matches (0/3), 5 matches (1/3) and 6 matches (0/3). Mean pass F1 of TabPFN vs XGBoost: above at 1 match (3/3), 2 matches (3/3), 3 matches (2/3), 4 matches (1/3) and 5 matches (1/3); level at 6 matches (1/3).
 
 <!-- END GENERATED: headline -->
@@ -33,7 +33,7 @@ Leave-one-match-out over 7 matches, primary `synced` labels (tolerance 0.5 s). E
 | Rules | 0.78 [0.76, 0.79] | 0.44 [0.39, 0.48] | 0.24 [0.22, 0.26] | 0.48 [0.46, 0.50] |
 | XGBoost | 0.88 [0.87, 0.89] | 0.61 [0.55, 0.67] | 0.09 [0.08, 0.11] | 0.53 [0.51, 0.55] |
 | TabPFN (3,000-row context) | 0.88 [0.87, 0.89] | 0.66 [0.60, 0.72] | 0.05 [0.03, 0.07] | 0.53 [0.51, 0.55] |
-| TabPFN (full context) | not yet run | not yet run | not yet run | not yet run |
+| TabPFN (full context) | 0.89 [0.88, 0.90] | 0.67 [0.60, 0.74] | 0.06 [0.05, 0.07] | 0.54 [0.51, 0.56] |
 
 **Candidate level** (16,261 candidate rows; each candidate classified; macro F1 over no event, pass, shot and other):
 
@@ -42,9 +42,9 @@ Leave-one-match-out over 7 matches, primary `synced` labels (tolerance 0.5 s). E
 | Rules | 0.79 [0.77, 0.80] | 0.47 [0.42, 0.52] | 0.25 [0.24, 0.27] | 0.59 [0.57, 0.60] |
 | XGBoost | 0.90 [0.89, 0.91] | 0.67 [0.61, 0.72] | 0.16 [0.14, 0.18] | 0.65 [0.64, 0.67] |
 | TabPFN (3,000-row context) | 0.90 [0.89, 0.91] | 0.71 [0.65, 0.78] | 0.10 [0.05, 0.14] | 0.65 [0.63, 0.68] |
-| TabPFN (full context) | not yet run | not yet run | not yet run | not yet run |
+| TabPFN (full context) | 0.91 [0.90, 0.92] | 0.73 [0.67, 0.78] | 0.11 [0.09, 0.13] | 0.66 [0.64, 0.68] |
 
-*Partial results; not yet run: TabPFN (full context).*
+*Complete: every model listed has all 7 folds.*
 
 <!-- END GENERATED: lomo_table -->
 
@@ -124,13 +124,13 @@ Leave-one-match-out F1 on both label variants. The variants use different labels
 | Model | Labels (tolerance) | End-to-end pass F1 | End-to-end macro F1 | Candidate pass F1 | Candidate macro F1 |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Rules | `synced` (0.5 s) | 0.78 | 0.48 | 0.79 | 0.59 |
-| Rules | `rawclock` (1.0 s) | not yet run | not yet run | not yet run | not yet run |
+| Rules | `rawclock` (1.0 s) | 0.55 | 0.40 | 0.43 | 0.38 |
 | XGBoost | `synced` (0.5 s) | 0.88 | 0.53 | 0.90 | 0.65 |
-| XGBoost | `rawclock` (1.0 s) | not yet run | not yet run | not yet run | not yet run |
+| XGBoost | `rawclock` (1.0 s) | 0.50 | 0.31 | 0.42 | 0.37 |
 | TabPFN (3,000-row context) | `synced` (0.5 s) | 0.88 | 0.53 | 0.90 | 0.65 |
-| TabPFN (3,000-row context) | `rawclock` (1.0 s) | not yet run | not yet run | not yet run | not yet run |
+| TabPFN (3,000-row context) | `rawclock` (1.0 s) | 0.50 | 0.30 | 0.41 | 0.37 |
 
-*Partial results (`rawclock`); not yet run: Rules, XGBoost and TabPFN (3,000-row context).*
+*Complete (`rawclock`): every model listed has all 7 folds.*
 
 Why two variants: how many labelled passes and shots have a candidate nearby, on each label clock (all 7 matches pooled; `results/candidate_recall.json`).
 
@@ -196,7 +196,10 @@ Paired differences on the same held-out matches (`synced` labels); the bootstrap
 | TabPFN (3,000-row context) minus XGBoost | end-to-end macro F1 | 0.531 | 0.529 | +0.002 | [-0.021, +0.028] | no clear difference |
 | TabPFN (3,000-row context) minus XGBoost | candidate-level pass F1 | 0.904 | 0.902 | +0.002 | [-0.003, +0.006] | no clear difference |
 | TabPFN (3,000-row context) minus XGBoost | candidate-level macro F1 | 0.652 | 0.655 | -0.003 | [-0.025, +0.022] | no clear difference |
-| TabPFN (full context) minus TabPFN (3,000-row context) | all | not yet run |  |  |  |  |
+| TabPFN (full context) minus TabPFN (3,000-row context) | end-to-end pass F1 | 0.888 | 0.884 | +0.004 | [+0.002, +0.006] | full context ahead |
+| TabPFN (full context) minus TabPFN (3,000-row context) | end-to-end macro F1 | 0.537 | 0.531 | +0.007 | [-0.010, +0.023] | no clear difference |
+| TabPFN (full context) minus TabPFN (3,000-row context) | candidate-level pass F1 | 0.908 | 0.904 | +0.004 | [+0.001, +0.007] | full context ahead |
+| TabPFN (full context) minus TabPFN (3,000-row context) | candidate-level macro F1 | 0.659 | 0.652 | +0.006 | [-0.010, +0.023] | no clear difference |
 
 *Based on the folds listed in `results/lomo_metrics.json` (`paired.*.folds`).*
 
@@ -315,7 +318,7 @@ make test          # unit tests
 | Seeds | model_seed 0, curve_seed 0, bootstrap_seed 0, error_examples_seed 0 |
 | Bootstrap | 1,000 resamples, unit match half |
 | Tolerances | `synced` 0.5 s, `rawclock` 1.0 s |
-| Learning curve | 3 repeats configured; rows 100, 300, 1,000, 3,000, all; matches 1, 2, 3, 4, 5, 6 |
+| Learning curve | 10 repeats configured; rows 100, 300, 1,000, 3,000, all; matches 1, 2, 3, 4, 5, 6 |
 | Features | 33 (`features.FEATURE_NAMES`) |
 | Platform | Linux x86_64, CPU only |
 
@@ -326,10 +329,10 @@ Measured wall time per stage of `scripts/run_full.sh` on this machine (summed ov
 | `lomo` | 25 min | 1 | 2026-11-30T16:08:21+00:00 |
 | `curve_rows` | 21 min | 1 | 2026-11-30T16:29:13+00:00 |
 | `curve_matches` | 34 min | 1 | 2026-11-30T17:02:58+00:00 |
-| `rawclock` | not yet run |  |  |
-| `tabpfn_full` | not yet run |  |  |
+| `rawclock` | 14 min | 1 | 2026-11-30T17:17:11+00:00 |
+| `tabpfn_full` | 44 min | 1 | 2026-11-30T18:00:50+00:00 |
 
-*Total so far: 79 min. Results generated 2026-11-30T17:03:01+00:00.*
+*Total so far: 2.3 h. Results generated 2026-11-30T18:00:57+00:00.*
 
 <!-- END GENERATED: setup_table -->
 

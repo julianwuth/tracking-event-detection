@@ -1,7 +1,7 @@
 {
  "description": "Learning curves (evaluate.learning_curve_by_rows / _by_matches): macro F1 (4 classes, candidate level) on one held-out match per repeat, against the number of training rows (size null = all rows of the 6 training matches) or training matches. 'rows' holds every (model, curve, repeat, size) point; 'summary' the mean / std (ddof 1) / n over repeats; 'paired_tabpfn_minus_xgboost' the per-repeat difference on identical splits.",
  "seed": 0,
- "repeats_planned": 3,
+ "repeats_planned": 10,
  "sizes": {
   "rows": [
    100,
@@ -2413,9 +2413,11 @@
   }
  },
  "missing": [
-  "lomo/synced/tabpfn_full: no fold cached",
-  "lomo/rawclock/rules: no fold cached",
-  "lomo/rawclock/xgboost: no fold cached",
-  "lomo/rawclock/tabpfn: no fold cached"
+  "curve_rows/synced/rules: 35 of 50 points missing",
+  "curve_rows/synced/xgboost: 35 of 50 points missing",
+  "curve_rows/synced/tabpfn: 35 of 50 points missing",
+  "curve_matches/synced/rules: 42 of 60 points missing",
+  "curve_matches/synced/xgboost: 42 of 60 points missing",
+  "curve_matches/synced/tabpfn: 42 of 60 points missing"
  ]
 }
