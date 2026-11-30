@@ -1,5 +1,6 @@
 """P4 acceptance tests: features read only the [-2 s, +2 s] window of their own period,
 never labels or annotated possession, and are finite, ordered and independent per row."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -8,12 +9,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tracking_events import features as features_module
 from tracking_events.features import (
     BACK,
+    BALL_ACCEL_CAP_MPS2,
+    BALL_SPEED_CAP_MPS,
     FEATURE_DESCRIPTIONS,
     FEATURE_NAMES,
     FWD,
     NEXT_TOUCH_NONE_S,
+    PLAYER_SPEED_CAP_MPS,
     build_features,
 )
 from tracking_events.schema import EVENT_COLUMNS, FPS, KEY_COLUMNS, MatchData
@@ -119,9 +124,7 @@ def period_edges(match: MatchData) -> list[int]:
     return out
 
 
-def scramble_outside(
-    match: MatchData, lo: int, hi: int, rng: np.random.Generator
-) -> MatchData:
+def scramble_outside(match: MatchData, lo: int, hi: int, rng: np.random.Generator) -> MatchData:
     """Replace ALL tracking outside frames [lo, hi] with garbage (including NaN)."""
     n = match.n_frames
     out = np.ones(n, dtype=bool)
@@ -285,7 +288,9 @@ def test_labels_and_possession_flag_not_read(which, request):
     shuffled["event_type"] = rng.permutation(shuffled["event_type"].to_numpy())
     shuffled["frame_idx"] = rng.permutation(shuffled["frame_idx"].to_numpy())
     frames = match.frames.copy()
-    frames["ball_owning_team"] = rng.choice(np.array(["home", "away", None], dtype=object), len(frames))
+    frames["ball_owning_team"] = rng.choice(
+        np.array(["home", "away", None], dtype=object), len(frames)
+    )
     for variant in (
         dataclasses.replace(match, events=empty),
         dataclasses.replace(match, events=shuffled),
@@ -609,7 +614,9 @@ def test_period_edge_clamps_instead_of_crossing():
     assert last["ball_displacement_2s"] == 0.0
     first = one(m, 300)
     assert first["ball_speed_before"] == 0.0
-    assert np.isfinite(build_features(m, candidates_for(m, [0, 1, 298, 299, 300, 599])).to_numpy()).all()
+    assert np.isfinite(
+        build_features(m, candidates_for(m, [0, 1, 298, 299, 300, 599])).to_numpy()
+    ).all()
 
 
 def test_no_player_on_pitch_is_finite():
@@ -642,3 +649,161 @@ def test_real_match_table(real_cands, real_feats):
     # plausibility: most touches have a player near the ball, both teams appear
     assert 0.2 < real_feats["nearest_player_is_home"].mean() < 0.8
     assert real_feats["nearest_player_dist"].median() < 5.0
+
+
+# ---------------------------------------------------------------------------
+# zero-length velocity chords (review defect D1)
+# ---------------------------------------------------------------------------
+
+QUADRANTS = [(3.0, 4.0), (-3.0, 4.0), (-3.0, -4.0), (3.0, -4.0)]
+
+
+@pytest.mark.parametrize("team", ["home", "away"])
+@pytest.mark.parametrize("v_after", QUADRANTS)
+def test_direction_change_zero_when_still_before_kick(v_after, team):
+    """Restart kick: ball still before, moving after, in any quadrant -> exactly 0 deg."""
+    m = scene(kink((0.0, 0.0), v_after), {"a": (team, still(0.0, 0.5))})
+    f = one(m)
+    assert f["ball_speed_before"] == 0.0
+    assert f["ball_speed_after"] == pytest.approx(5.0)
+    assert f["ball_direction_change_deg"] == 0.0
+
+
+@pytest.mark.parametrize("team", ["home", "away"])
+@pytest.mark.parametrize("v_before", QUADRANTS)
+def test_direction_change_zero_when_moving_ball_stops(v_before, team):
+    """Ball goes dead / is stopped: moving before, still after -> 0 deg; heading exactly 90."""
+    m = scene(kink(v_before, (0.0, 0.0)), {"a": (team, still(0.0, 0.5))})
+    f = one(m)
+    assert f["ball_speed_before"] == pytest.approx(5.0)
+    assert f["ball_speed_after"] == 0.0
+    assert f["ball_direction_change_deg"] == 0.0
+    assert f["ball_heading_to_goal_deg"] == 90.0
+    assert f["ball_speed_to_goal_after"] == 0.0
+
+
+def test_direction_change_zero_at_period_edges():
+    """Edge padding freezes the ball: one chord is zero at the first / last frame of a period."""
+    k = (np.arange(600) - 299) * DT
+    ball = np.stack([-10.0 * k, -7.0 * k], axis=1)  # third quadrant, both periods
+    m = scene(ball, {"a": ("home", still(0.0, 0.5))})
+    f = build_features(m, candidates_for(m, [0, 299, 300, 599]))
+    assert (f["ball_direction_change_deg"] == 0.0).all()
+
+
+def test_direction_change_real_restart_frame():
+    """Review reproduction: J03WMX frame 54044, ball moving then frozen as it goes dead."""
+    from tracking_events.data import is_cached, load_match
+
+    if not is_cached("J03WMX"):
+        pytest.skip("match J03WMX is not cached under data/")
+    m = load_match("J03WMX")
+    f = one(m, 54044)
+    assert f["ball_speed_before"] == pytest.approx(5.259, abs=1e-3)
+    assert f["ball_speed_after"] == 0.0
+    assert f["ball_direction_change_deg"] == 0.0
+
+
+def _mirror(match: MatchData) -> MatchData:
+    """Negate all x and y coordinates of ball and players (rotation by 180 deg), nothing else."""
+    frames = match.frames.copy()
+    frames["ball_x"] = -frames["ball_x"]
+    frames["ball_y"] = -frames["ball_y"]
+    return dataclasses.replace(match, frames=frames, player_xy=-match.player_xy)
+
+
+def test_direction_change_mirror_symmetry(syn, syn_cands, syn_feats):
+    col = "ball_direction_change_deg"
+    got = build_features(_mirror(syn), syn_cands)
+    pd.testing.assert_series_equal(got[col], syn_feats[col], check_exact=True)
+    for v in QUADRANTS:
+        for m in (
+            scene(kink((0.0, 0.0), v), {"a": ("home", still(0.0, 0.5))}),
+            scene(kink(v, (0.0, 0.0)), {"a": ("away", still(0.0, 0.5))}),
+            scene(kink(v, (v[1], -v[0])), {"a": ("home", still(0.0, 0.5))}),
+        ):
+            assert one(_mirror(m))[col] == one(m)[col]
+
+
+# ---------------------------------------------------------------------------
+# caps on non-physical speeds / accelerations (tracking teleports at restarts)
+# ---------------------------------------------------------------------------
+
+CAPPED = {
+    "ball_speed_before": BALL_SPEED_CAP_MPS,
+    "ball_speed_after": BALL_SPEED_CAP_MPS,
+    "ball_speed_peak_after_1s": BALL_SPEED_CAP_MPS,
+    "ball_accel_peak": BALL_ACCEL_CAP_MPS2,
+    "nearest_player_speed": PLAYER_SPEED_CAP_MPS,
+    "ball_speed_to_goal_after": BALL_SPEED_CAP_MPS,  # symmetric: clipped to +-cap
+}
+
+
+def teleport(at: int, to: tuple[float, float]) -> np.ndarray:
+    """Ball still at the origin before frame ``at``, still at ``to`` from ``at`` on."""
+    ball = still(0.0, 0.0)
+    ball[at:] = to
+    return ball
+
+
+@pytest.mark.parametrize("team", ["home", "away"])
+def test_teleporting_ball_and_player_hit_the_caps(team):
+    other = "away" if team == "home" else "home"
+    tp = C + 5
+    runner = still(0.5, 0.0)
+    runner[C - 3 + 5 :] = [[10.5, 0.0]]  # player jumps 10 m between offsets +3 and +5 of C - 3
+    players = {"a": (team, runner), "b": (other, still(-30.0, 30.0))}
+    m = scene(teleport(tp, (40.0, 0.0)), players)
+    sign = 1.0 if team == "home" else -1.0
+
+    # candidate 3 frames before the jump: the after-chord and peak speed span it
+    before_jump = one(m, tp - 3)
+    assert before_jump["ball_speed_after"] == BALL_SPEED_CAP_MPS
+    assert before_jump["ball_speed_peak_after_1s"] == BALL_SPEED_CAP_MPS
+    assert before_jump["ball_speed_to_goal_after"] == sign * BALL_SPEED_CAP_MPS
+    assert before_jump["ball_accel_peak"] == BALL_ACCEL_CAP_MPS2
+    assert before_jump["nearest_player_speed"] == PLAYER_SPEED_CAP_MPS
+    assert before_jump["ball_speed_before"] == 0.0
+    # directions still come from the unclipped vectors
+    assert before_jump["ball_heading_to_goal_deg"] == pytest.approx(
+        0.0 if team == "home" else 180.0
+    )
+    assert before_jump["ball_direction_change_deg"] == 0.0
+
+    # candidate 5 frames after the jump: the before-chord spans it
+    after_jump = one(m, tp + 5)
+    assert after_jump["ball_speed_before"] == BALL_SPEED_CAP_MPS
+    assert after_jump["ball_accel_peak"] == BALL_ACCEL_CAP_MPS2
+    assert after_jump["ball_speed_after"] == 0.0
+
+
+def test_ordinary_values_below_the_caps_are_exact():
+    """A hard 40 m/s shot and an 11 m/s sprinter are reported unchanged."""
+    k = (np.arange(600) - C) * DT
+    ball = np.stack([np.where(k > 0, 40.0 * k, 0.0), np.zeros(600)], axis=1)
+    runner = np.stack([0.5 + 11.0 * k, np.zeros(600)], axis=1)
+    f = one(scene(ball, {"r": ("home", runner), "far": ("away", still(-30.0, 30.0))}))
+    assert f["ball_speed_after"] == pytest.approx(40.0)
+    assert f["ball_speed_peak_after_1s"] == pytest.approx(40.0)
+    assert f["ball_speed_to_goal_after"] == pytest.approx(40.0)
+    assert f["nearest_player_speed"] == pytest.approx(11.0, rel=1e-5)
+    assert f["ball_accel_peak"] == pytest.approx(40.0 * 3 * DT / (3 * DT) ** 2)  # 333 m/s^2
+
+
+@pytest.mark.parametrize("which", ["syn", "real"])
+def test_caps_only_change_values_above_the_cap(which, request, monkeypatch):
+    """Against an uncapped run: values below a cap are bit-identical, values above it equal
+    the cap, and every other feature (angles included) is untouched."""
+    match: MatchData = request.getfixturevalue(which)
+    cands = request.getfixturevalue(f"{which}_cands")
+    feats = request.getfixturevalue(f"{which}_feats")
+    for name in ("BALL_SPEED_CAP_MPS", "PLAYER_SPEED_CAP_MPS", "BALL_ACCEL_CAP_MPS2"):
+        monkeypatch.setattr(features_module, name, np.inf)
+    raw = build_features(match, cands)
+    others = [c for c in FEATURE_NAMES if c not in CAPPED]
+    assert_same(feats[others], raw[others])
+    for col, cap in CAPPED.items():
+        expected = raw[col].clip(-cap if col == "ball_speed_to_goal_after" else None, cap)
+        pd.testing.assert_series_equal(feats[col], expected, check_exact=True)
+        below = raw[col].abs() < cap
+        assert below.mean() > 0.9, col

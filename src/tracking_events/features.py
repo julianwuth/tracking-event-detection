@@ -18,7 +18,30 @@ full trajectory.
 Period edges: when the window would cross the start or end of the candidate's
 period, the missing offsets repeat the first / last frame of the period
 (edge padding). Positions are therefore frozen there, which reads as zero
-velocity, and the outcome-window features describe the last frame of the period.
+velocity. Within 2 s of the end of a period, the outcome-window features
+(everything that reads after the candidate, e.g. ``ball_goes_dead_within_2s``,
+``same_player_nearest_2s``, ``ball_displacement_2s``) therefore describe the
+padded last frame of the period, not what happened next; likewise the history
+features within 2 s of the start of a period describe the padded first frame.
+
+Angles: an angle involving a zero-length vector (a ball that is still over a
+velocity chord) is exactly 0 (``ball_direction_change_deg``), whatever the
+quadrant of the other vector; ``ball_heading_to_goal_deg`` is exactly 90 when the
+after-velocity is zero.
+
+Caps on non-physical values: when play restarts, the tracking feed moves the
+frozen ball to its new position in one frame ("teleport"), which produces chord
+speeds of over 100 m/s and accelerations of thousands of m/s^2. The output
+values of the speed and acceleration features are therefore clipped to
+physically plausible caps: ball speeds to ``BALL_SPEED_CAP_MPS`` (45 m/s; the
+signed speed towards goal to +-45 m/s), the nearest player's speed to
+``PLAYER_SPEED_CAP_MPS`` (12 m/s) and the ball acceleration to
+``BALL_ACCEL_CAP_MPS2`` (500 m/s^2). Only the reported values are clipped: all
+directions and angles, and every other feature, are computed from the unclipped
+vectors. On the 7 cached matches (every 10th frame, ball in play at the
+candidate) each cap touches at most 0.6% of rows, almost all of them restart
+frames whose window spans a teleport (at most 0.03% of rows whose whole window
+is in play).
 
 Missing data: a player whose position is NaN at a window frame (not on the
 pitch) is ignored at that frame. If no player at all is on the pitch, distances
@@ -78,19 +101,50 @@ NO_PLAYER_DIST_M: float = 100.0
 
 CHUNK: int = 1024  # candidates per vectorised block (bounds memory)
 
+# Caps on the output values of speed / acceleration features (see module docstring).
+# In-play ball chord speeds: 99.9th percentile 27-36 m/s on the 7 cached matches;
+# 45 m/s (162 km/h) is above any plausible shot.
+BALL_SPEED_CAP_MPS: float = 45.0
+# Top sprint speeds are about 10-11 m/s; in-play 99.99th percentile 11.5 m/s.
+PLAYER_SPEED_CAP_MPS: float = 12.0
+# The acceleration estimator (second difference, 0.12 s step) reaches 375 m/s^2 for
+# a kick from rest to 45 m/s and 500 m/s^2 for a full reversal of a 30 m/s ball.
+BALL_ACCEL_CAP_MPS2: float = 500.0
+
+_END = " Within 2 s of the period end, frames past it repeat the period's last frame."
+_START = " Within 2 s of the period start, frames before it repeat the period's first frame."
+_BOTH = " Near a period start / end, frames outside the period repeat its first / last frame."
+
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     # ball
-    "ball_speed_before": "Ball speed over the chord from -0.40 s to -0.08 s before the candidate (m/s).",
-    "ball_speed_after": "Ball speed over the chord from +0.08 s to +0.40 s after the candidate (m/s).",
-    "ball_direction_change_deg": "Angle between the ball's before and after velocity chords (deg, 0-180).",
-    "ball_accel_peak": "Peak 2D ball acceleration within +-0.24 s (second difference, 0.12 s step) (m/s^2).",
-    "ball_speed_peak_after_1s": "Peak ball speed over 0.12 s chords in the first 1 s after the candidate (m/s).",
+    "ball_speed_before": (
+        "Ball speed over the chord from -0.40 s to -0.08 s before the candidate (m/s; "
+        "clipped to 45)." + _START
+    ),
+    "ball_speed_after": (
+        "Ball speed over the chord from +0.08 s to +0.40 s after the candidate (m/s; "
+        "clipped to 45)." + _END
+    ),
+    "ball_direction_change_deg": (
+        "Angle between the ball's before and after velocity chords (deg, 0-180; 0 if the "
+        "ball is still over either chord)." + _BOTH
+    ),
+    "ball_accel_peak": (
+        "Peak 2D ball acceleration within +-0.24 s (second difference, 0.12 s step) "
+        "(m/s^2; clipped to 500)." + _BOTH
+    ),
+    "ball_speed_peak_after_1s": (
+        "Peak ball speed over 0.12 s chords in the first 1 s after the candidate (m/s; "
+        "clipped to 45)." + _END
+    ),
     "ball_z": "Ball height at the candidate (m).",
-    "ball_z_max_after_2s": "Maximum ball height from the candidate to +2 s (m).",
+    "ball_z_max_after_2s": "Maximum ball height from the candidate to +2 s (m)." + _END,
     "ball_x_attacking": "Ball x towards the goal the nearest player's team attacks; +52.5 = that goal line (m).",
     # nearest player
     "nearest_player_dist": "2D distance from the ball to the nearest player at the candidate (m).",
-    "nearest_player_speed": "Speed of that nearest player over -0.08 s .. +0.08 s (m/s).",
+    "nearest_player_speed": (
+        "Speed of that nearest player over -0.08 s .. +0.08 s (m/s; clipped to 12)." + _BOTH
+    ),
     "nearest_player_is_home": "1 if the nearest player is on the home team, else 0.",
     "nearest_opponent_dist": "Distance from the ball to the nearest player of the other team (m).",
     "n_players_within_3m": "Number of players (both teams) within 3 m of the ball at the candidate.",
@@ -98,27 +152,40 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
     # context
     "goal_dist": "Distance from the ball to the centre of the goal the nearest player's team attacks (m).",
     "goal_angle_deg": "Opening angle of that goal (between the posts) seen from the ball (deg).",
-    "ball_speed_to_goal_after": "Component of the after-velocity towards that goal; negative = away (m/s).",
-    "ball_heading_to_goal_deg": "Angle between the after-velocity and the direction to that goal (deg; 90 if still).",
+    "ball_speed_to_goal_after": (
+        "Component of the after-velocity towards that goal; negative = away (m/s; clipped "
+        "to +-45)." + _END
+    ),
+    "ball_heading_to_goal_deg": (
+        "Angle between the after-velocity and the direction to that goal (deg; 90 if still)." + _END
+    ),
     "ball_alive": "1 if the tracking feed marks the ball in play at the candidate, else 0.",
-    "ball_alive_frac_before": "Fraction of the 2 s before the candidate with the ball in play.",
-    "ball_goes_dead_within_2s": "1 if the ball is out of play at any frame in the 2 s after the candidate.",
+    "ball_alive_frac_before": "Fraction of the 2 s before the candidate with the ball in play." + _START,
+    "ball_goes_dead_within_2s": (
+        "1 if the ball is out of play at any frame in the 2 s after the candidate." + _END
+    ),
     # outcome window
-    "same_player_nearest_1s": "1 if the same player is nearest to the ball 1 s later, else 0.",
-    "same_team_nearest_1s": "1 if the nearest player 1 s later is on the same team, else 0.",
-    "same_player_nearest_2s": "1 if the same player is nearest to the ball 2 s later, else 0.",
-    "same_team_nearest_2s": "1 if the nearest player 2 s later is on the same team, else 0.",
-    "nearest_player_dist_1s": "Distance from the ball to the nearest player 1 s later (m).",
-    "nearest_player_dist_2s": "Distance from the ball to the nearest player 2 s later (m).",
-    "ball_displacement_2s": "Straight-line 2D ball displacement from the candidate to +2 s (m).",
-    "goal_dist_2s": "Distance from the ball to the attacked goal centre at +2 s (m).",
-    "goal_dist_min_after": "Minimum distance from the ball to the attacked goal centre within +2 s (m).",
+    "same_player_nearest_1s": "1 if the same player is nearest to the ball 1 s later, else 0." + _END,
+    "same_team_nearest_1s": "1 if the nearest player 1 s later is on the same team, else 0." + _END,
+    "same_player_nearest_2s": "1 if the same player is nearest to the ball 2 s later, else 0." + _END,
+    "same_team_nearest_2s": "1 if the nearest player 2 s later is on the same team, else 0." + _END,
+    "nearest_player_dist_1s": "Distance from the ball to the nearest player 1 s later (m)." + _END,
+    "nearest_player_dist_2s": "Distance from the ball to the nearest player 2 s later (m)." + _END,
+    "ball_displacement_2s": "Straight-line 2D ball displacement from the candidate to +2 s (m)." + _END,
+    "goal_dist_2s": "Distance from the ball to the attacked goal centre at +2 s (m)." + _END,
+    "goal_dist_min_after": (
+        "Minimum distance from the ball to the attacked goal centre within +2 s (m)." + _END
+    ),
     "next_other_touch_time_s": (
         "Time until another player first has the ball within 1.5 m (ball below 2.5 m), "
-        "searched +0.12..+2 s; 2.5 if none (s)."
+        "searched +0.12..+2 s; 2.5 if none (s)." + _END
     ),
-    "next_other_touch_teammate": "1 if that next other player is a teammate of the nearest player, else 0.",
-    "next_other_touch_opponent": "1 if that next other player is an opponent of the nearest player, else 0.",
+    "next_other_touch_teammate": (
+        "1 if that next other player is a teammate of the nearest player, else 0." + _END
+    ),
+    "next_other_touch_opponent": (
+        "1 if that next other player is an opponent of the nearest player, else 0." + _END
+    ),
 }
 
 FEATURE_NAMES: tuple[str, ...] = tuple(FEATURE_DESCRIPTIONS)
@@ -154,10 +221,16 @@ def _fill_nan_rows(a: np.ndarray, fill: float) -> np.ndarray:
 
 
 def _angle_deg(ux: np.ndarray, uy: np.ndarray, vx: np.ndarray, vy: np.ndarray) -> np.ndarray:
-    """Unsigned angle between two 2D vectors (deg, 0..180; 0 if either is zero)."""
+    """Unsigned angle between two 2D vectors (deg, 0..180; exactly 0 if either is zero).
+
+    The zero-length guard is explicit: without it ``arctan2(0, -0.0)`` gives 180 when
+    the dot product of a zero vector with the other one is a negative zero, so the
+    result would depend on the quadrant of the non-zero vector.
+    """
     cross = ux * vy - uy * vx
     dot = ux * vx + uy * vy
-    return np.degrees(np.arctan2(np.abs(cross), dot))
+    nonzero = ((ux != 0) | (uy != 0)) & ((vx != 0) | (vy != 0))
+    return np.where(nonzero, np.degrees(np.arctan2(np.abs(cross), dot)), 0.0)
 
 
 def _period_bounds(period_id: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -333,24 +406,27 @@ def _features_block(
 
     disp2 = np.hypot(bx[:, _c(FWD)] - bx[:, c0], by[:, _c(FWD)] - by[:, c0])
 
+    # Caps apply to these reported values only; directions and angles above use the
+    # unclipped vectors.
+    vcap = BALL_SPEED_CAP_MPS
     return {
-        "ball_speed_before": speed_before,
-        "ball_speed_after": speed_after,
+        "ball_speed_before": np.minimum(speed_before, vcap),
+        "ball_speed_after": np.minimum(speed_after, vcap),
         "ball_direction_change_deg": _angle_deg(vbx, vby, vax, vay),
-        "ball_accel_peak": accel_peak,
-        "ball_speed_peak_after_1s": speed_peak_after,
+        "ball_accel_peak": np.minimum(accel_peak, BALL_ACCEL_CAP_MPS2),
+        "ball_speed_peak_after_1s": np.minimum(speed_peak_after, vcap),
         "ball_z": bz[:, c0],
         "ball_z_max_after_2s": bz[:, c0:].max(axis=1),
         "ball_x_attacking": ax[:, c0],
         "nearest_player_dist": finite_dist(d0),
-        "nearest_player_speed": pspeed,
+        "nearest_player_speed": np.minimum(pspeed, PLAYER_SPEED_CAP_MPS),
         "nearest_player_is_home": home0,
         "nearest_opponent_dist": finite_dist(nearest_opp),
         "n_players_within_3m": n_close,
         "n_opponents_within_5m": n_press,
         "goal_dist": goal_dist,
         "goal_angle_deg": goal_angle,
-        "ball_speed_to_goal_after": speed_to_goal,
+        "ball_speed_to_goal_after": np.clip(speed_to_goal, -vcap, vcap),
         "ball_heading_to_goal_deg": heading,
         "ball_alive": al[:, c0],
         "ball_alive_frac_before": al[:, :c0].mean(axis=1),
