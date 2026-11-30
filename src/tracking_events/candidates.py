@@ -5,7 +5,8 @@ not read ``frames.ball_owning_team`` either, which is operator-annotated).
 
 Method (per period, nothing crosses a period boundary)
 -----------------------------------------------------
-1. Smooth ball x, y, z with a centred moving average of ``smooth_window_s``.
+1. Smooth ball x, y, z with a centred moving average of ``smooth_window_s`` (each period is
+   padded by constant-velocity extrapolation, so period edges create no fake impulse).
 2. Mean ball velocity over the ``accel_window_s`` before and after each frame:
    ``v_before = (p[f] - p[f-k]) / k``, ``v_after = (p[f+k] - p[f]) / k`` (x-y only, so
    gravity in flight does not count). Their difference is the impulse of a touch:
@@ -15,11 +16,13 @@ Method (per period, nothing crosses a period boundary)
    sides; and a player is within ``max_player_dist_m`` of the ball at some frame within
    ``player_window_s``. Ball height counts: the distance is
    ``sqrt(d_xy^2 + max(0, z - reach_height_m)^2)``, so a kink 5 m up in the air is not a
-   touch, but a header at 2 m is.
+   touch, but a header at 2 m is. The frame must also be a local maximum of ``accel``
+   within ``peak_radius_s`` (the flank of a touch's impulse is not a touch).
 4. Dead-ball phases: a frame qualifies only if the ball is in play (``ball_alive``) at
    some frame within ``alive_margin_s``. Set pieces are kicked at the moment the ball
    comes back into play, so they are kept, while carrying the ball around during a
-   stoppage is not.
+   stoppage is not. (In this feed the ball position is frozen while the ball is dead, so
+   the filter rarely bites; restart kicks sit on the last dead frame or the first live one.)
 5. Non-maximum suppression with a bounded number of rounds: in each round a qualifying
    frame is accepted if it has the highest ``accel`` among the still active frames within
    ``merge_within_s``; accepted frames and their neighbours are then deactivated. Fixed
@@ -35,7 +38,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from scipy.ndimage import maximum_filter1d, minimum_filter1d, uniform_filter1d
+from scipy.ndimage import maximum_filter1d, minimum_filter1d
 
 from tracking_events.schema import FPS, MatchData
 
@@ -69,6 +72,7 @@ class CandidateConfig:
     player_window_s: float = 0.2
     reach_height_m: float = 2.0
     alive_margin_s: float = 0.4
+    peak_radius_s: float = 0.08
     merge_within_s: float = 0.3
     nms_rounds: int = 3
 
@@ -77,19 +81,32 @@ def _frames(seconds: float) -> int:
     return max(round(seconds * FPS), 0)
 
 
-def _shift(a: np.ndarray, k: int) -> np.ndarray:
-    """a[i - k] with edge padding (k > 0: past, k < 0: future); first axis."""
-    if k == 0:
+def _moving_average(a: np.ndarray, w: int) -> np.ndarray:
+    """Centred moving average over w rows (edges: nearest value), computed from each window's
+    own values only, so the result is exactly local (no running-sum rounding)."""
+    if w <= 1:
         return a
-    out = np.empty_like(a)
-    if k > 0:
-        out[k:] = a[:-k] if a.shape[0] > k else a[:0]
-        out[: min(k, a.shape[0])] = a[0]
-    else:
-        k = -k
-        out[:-k] = a[k:] if a.shape[0] > k else a[:0]
-        out[max(a.shape[0] - k, 0) :] = a[-1]
-    return out
+    left, right = (w - 1) // 2, w // 2
+    padded = np.concatenate([np.repeat(a[:1], left, axis=0), a, np.repeat(a[-1:], right, axis=0)])
+    return np.lib.stride_tricks.sliding_window_view(padded, w, axis=0).mean(axis=-1)
+
+
+def _extrapolate(a: np.ndarray, pad: int) -> np.ndarray:
+    """Pad rows at both ends by constant-velocity extrapolation of the x-y columns.
+
+    The velocity is the mean step over (up to) the first / last 3 frames; other columns
+    (height) are padded with the edge value.
+    """
+    n = a.shape[0]
+    m = min(3, n - 1)
+    v0 = (a[m] - a[0]) / m if m > 0 else np.zeros(a.shape[1])
+    v1 = (a[-1] - a[-1 - m]) / m if m > 0 else np.zeros(a.shape[1])
+    v0[2:] = 0.0
+    v1[2:] = 0.0
+    steps = np.arange(1, pad + 1, dtype=np.float64)[:, None]
+    head = a[0] - steps[::-1] * v0
+    tail = a[-1] + steps * v1
+    return np.concatenate([head, a, tail], axis=0)
 
 
 def _min_player_dist(ball_xy: np.ndarray, player_xy: np.ndarray, chunk: int = 20000) -> np.ndarray:
@@ -130,18 +147,23 @@ def _period_kinematics(ball: np.ndarray, cfg: CandidateConfig) -> dict[str, np.n
             "dir_change_deg": nan,
             "ok": np.zeros(n, dtype=bool),
         }
-    # 1. smoothing (centred moving average, edges padded with the nearest value); missing
-    # ball positions are filled from the nearest valid frame and flagged via "ok"
+    # 1. smoothing (centred moving average). Missing ball positions are filled from the
+    # nearest valid frame and flagged via "ok". The period is padded at both ends by
+    # constant-velocity extrapolation so that the period edges create no fake impulse.
     filled = _ffill_bfill(ball)
     w = max(_frames(cfg.smooth_window_s), 1)
-    sm = uniform_filter1d(filled, size=w, axis=0, mode="nearest") if w > 1 else filled
+    k = max(_frames(cfg.accel_window_s), 1)
+    pad = w // 2 + k + 1
+    ext = _extrapolate(filled, pad)
+    sm_ext = _moving_average(ext, w)
+    sm = sm_ext[pad : pad + n]
 
     # 2. impulse over k frames before / after
-    k = max(_frames(cfg.accel_window_s), 1)
     xy = sm[:, :2]
+    xy_ext = sm_ext[:, :2]
     dt = k / FPS
-    v_b = (xy - _shift(xy, k)) / dt
-    v_a = (_shift(xy, -k) - xy) / dt
+    v_b = (xy - xy_ext[pad - k : pad - k + n]) / dt
+    v_a = (xy_ext[pad + k : pad + k + n] - xy) / dt
     dv_vec = v_a - v_b
     dv = np.hypot(dv_vec[:, 0], dv_vec[:, 1])
     s_b = np.hypot(v_b[:, 0], v_b[:, 1])
@@ -238,7 +260,17 @@ def _period_candidates(
         rule_dir = (np.nan_to_num(ang, nan=0.0) >= cfg.direction_change_deg) & (
             np.minimum(s_b, s_a) >= cfg.min_speed
         )
-    qualifies = (rule_acc | rule_dir) & (d_near <= cfg.max_player_dist_m) & alive_near & kin["ok"]
+    # a candidate must be a local maximum of the impulse (not the smeared flank of a touch)
+    pr = _frames(cfg.peak_radius_s)
+    acc0 = np.nan_to_num(accel, nan=0.0)
+    peak = acc0 >= maximum_filter1d(acc0, size=2 * pr + 1, mode="nearest") if pr else True
+    qualifies = (
+        (rule_acc | rule_dir)
+        & peak
+        & (d_near <= cfg.max_player_dist_m)
+        & alive_near
+        & kin["ok"]
+    )
 
     # 5. bounded non-maximum suppression
     pos = _bounded_nms(accel, qualifies, _frames(cfg.merge_within_s), cfg.nms_rounds)

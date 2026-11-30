@@ -168,25 +168,38 @@ def _matching_rows(
     return rows
 
 
-def _restart_rows(cand: pd.DataFrame, ev: pd.DataFrame) -> list[dict[str, Any]]:
-    """Candidate recall of passes and shots by restart type (aligned clock)."""
+def _restart_rows(match: MatchData, cand: pd.DataFrame, ev: pd.DataFrame) -> list[dict[str, Any]]:
+    """Per pass/shot event: restart type, candidate hits (aligned clock) and the lag to the
+    nearest moment the ball comes back into play (dead -> alive) within [-3 s, +5 s]."""
     ps = ev[ev["label_name"].isin(["pass", "shot"])]
-    d = L._nearest_abs_dt(
-        cand["period_id"].to_numpy(),
-        cand["t"].to_numpy(dtype=np.float64),
-        ps["period_id"].to_numpy(),
-        ps["t"].to_numpy(dtype=np.float64),
-    )
-    sp = ps["set_piece_type"].fillna("open play").to_numpy()
+    c_period = cand["period_id"].to_numpy()
+    c_t = cand["t"].to_numpy(dtype=np.float64)
+    d = L._nearest_abs_dt(c_period, c_t, ps["period_id"].to_numpy(), ps["t"].to_numpy(np.float64))
+    fr = match.frames
+    alive = fr["ball_alive"].to_numpy().astype(np.int8)
+    per = fr["period_id"].to_numpy()
+    first_alive = np.flatnonzero((np.diff(alive) == 1) & (per[1:] == per[:-1])) + 1
+    tr_p = per[first_alive]
+    tr_t = fr["t"].to_numpy(dtype=np.float64)[first_alive]
     rows = []
-    for k in np.unique(sp):
-        sel = sp == k
+    for (p, t, sp), dd in zip(
+        ps[["period_id", "t", "set_piece_type"]].itertuples(index=False, name=None),
+        d,
+        strict=True,
+    ):
+        lags = tr_t[tr_p == p] - t
+        lags = lags[(lags >= -3.0) & (lags <= 5.0)]
+        lag = float(lags[np.argmin(np.abs(lags))]) if lags.size else np.nan
+        cand_at_restart = bool(
+            np.isfinite(lag) and np.any((c_period == p) & (np.abs(c_t - (t + lag)) <= 0.25))
+        )
         rows.append(
             {
-                "set_piece_type": str(k),
-                "n_events": int(sel.sum()),
-                "n_hit_0.5": int((d[sel] <= 0.5 + 1e-6).sum()),
-                "n_hit_1.0": int((d[sel] <= 1.0 + 1e-6).sum()),
+                "set_piece_type": "open play" if sp is None or pd.isna(sp) else str(sp),
+                "hit_0.5": bool(dd <= 0.5 + 1e-6),
+                "hit_1.0": bool(dd <= 1.0 + 1e-6),
+                "restart_lag_s": lag,
+                "cand_at_restart": cand_at_restart,
             }
         )
     return rows
@@ -204,10 +217,12 @@ def _miss_analysis(
         ps["t"].to_numpy(dtype=np.float64),
     )
     miss = ps[d > tol + 1e-6].copy()
+    if len(miss) == 0:
+        return []
     miss["nearest_cand_s"] = d[d > tol + 1e-6]
     sn = snapped.set_index("event_id")
     miss["kick_found"] = miss["event_id"].map(sn["snapped"]).fillna(False).astype(bool)
-    miss["kick_t"] = miss["event_id"].map(sn["t"])
+    miss["kick_t"] = miss["event_id"].map(sn["t"]).astype(np.float64)
     kick_d = L._nearest_abs_dt(
         cand["period_id"].to_numpy(),
         cand["t"].to_numpy(dtype=np.float64),
@@ -329,7 +344,7 @@ def process_match(
         "snap_dt_median_s": float(kick["snap_dt"].median()) if len(kick) else 0.0,
         "sweep": sweep_rows,
         "misses": _miss_analysis(match, cand, ev, snapped, tolerance_s),
-        "restarts": _restart_rows(cand, ev),
+        "restarts": _restart_rows(match, cand, ev),
         "features_added": features_added,
         "seconds_candidates": round(t_cand, 2),
         "seconds_total": round(time.time() - t0, 2),
@@ -395,14 +410,25 @@ def summarise(
             )
     misses = pd.DataFrame([m for r in reports for m in r["misses"]])
     restarts = pd.DataFrame([x for r in reports for x in r["restarts"]])
-    restart_summary = (
-        restarts.groupby("set_piece_type")[["n_events", "n_hit_0.5", "n_hit_1.0"]]
-        .sum()
-        .reset_index()
-        .to_dict("records")
-        if len(restarts)
-        else []
-    )
+    restart_summary = []
+    if len(restarts):
+        for k, g in restarts.groupby("set_piece_type"):
+            has = g["restart_lag_s"].notna()
+            restart_summary.append(
+                {
+                    "set_piece_type": k,
+                    "n_events": len(g),
+                    "recall_0.5": float(g["hit_0.5"].mean()),
+                    "recall_1.0": float(g["hit_1.0"].mean()),
+                    "share_with_restart_within_-3..+5s": float(has.mean()),
+                    "restart_lag_median_s": float(g.loc[has, "restart_lag_s"].median())
+                    if has.any()
+                    else float("nan"),
+                    "share_candidate_at_restart": float(g.loc[has, "cand_at_restart"].mean())
+                    if has.any()
+                    else float("nan"),
+                }
+            )
     return {
         "tolerance_s": tolerance_s,
         "candidate_config": asdict(config),
@@ -416,7 +442,11 @@ def summarise(
         "misses_summary": _miss_summary(misses),
         "recall_by_restart_type": restart_summary,
         "per_match": [
-            {k: v for k, v in r.items() if k not in ("recall", "matching", "misses", "sweep", "restarts")}
+            {
+                k: v
+                for k, v in r.items()
+                if k not in ("recall", "matching", "misses", "sweep", "restarts")
+            }
             for r in reports
         ],
         "_recall_frames": recall,
@@ -681,13 +711,25 @@ def render_markdown(summary: dict[str, Any]) -> str:
 
     rs = summary["recall_by_restart_type"]
     if rs:
-        out += ["## Passes and shots by restart type (aligned clock, candidate recall)", ""]
+        out += ["## Passes and shots by restart type (aligned clock)", ""]
+        out.append(
+            "*Restart*: the nearest frame within -3..+5 s of the event at which the tracking "
+            "feed switches the ball from dead to in play. *Lag*: restart time minus event time "
+            "(positive = the event is logged before the ball is played). *Candidate at "
+            "restart*: a candidate within 0.25 s of that frame."
+        )
+        out.append("")
         rows = [
             {
-                "restart": r["set_piece_type"],
+                "restart type": r["set_piece_type"],
                 "events": r["n_events"],
-                "recall 0.5 s": _pct(r["n_hit_0.5"] / max(r["n_events"], 1)),
-                "recall 1.0 s": _pct(r["n_hit_1.0"] / max(r["n_events"], 1)),
+                "recall 0.5 s": _pct(r["recall_0.5"]),
+                "recall 1.0 s": _pct(r["recall_1.0"]),
+                "with restart": _pct(r["share_with_restart_within_-3..+5s"]),
+                "median lag (s)": f"{r['restart_lag_median_s']:+.2f}"
+                if np.isfinite(r["restart_lag_median_s"])
+                else "n/a",
+                "candidate at restart": _pct(r["share_candidate_at_restart"]),
             }
             for r in rs
         ]

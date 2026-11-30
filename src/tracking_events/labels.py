@@ -9,10 +9,16 @@ Overview
     classes ``pass`` / ``shot`` / ``other`` or ``None`` (not an on-ball event, dropped
     from scoring). Unknown types map to ``None`` with a logged warning.
 ``estimate_time_offsets``
-    The event clock is only loosely synchronised with the tracking (P1 found a constant
-    lag of about -1 s in two matches). Per period, a constant offset is chosen that
-    maximises the number of pass events with a candidate within the tolerance. This uses
-    labels only to fix the label clock; it never becomes a model input.
+    The event clock is only loosely synchronised with the tracking. Per period, a
+    constant offset is chosen that maximises the number of pass events with a candidate
+    within the tolerance (player-aware when ``match`` is passed: the passer must be at
+    the ball at that candidate). This uses labels only to fix the label clock; it never
+    becomes a model input. ``estimate_local_offsets`` (slowly varying, piecewise linear)
+    and ``offset_profile`` (per 10-15 min block) are stability diagnostics.
+``snap_event_times``
+    Diagnostic only, NOT used by the default pipeline: moves each event to the kick /
+    touch of its own player found in the tracking. It is a per-event move of the label
+    clock, so recall measured against snapped events is reported separately.
 ``labelled_events``
     Scoring events on the tracking clock (offsets applied), one row per physical touch:
     on-ball events of the same period that lie within one frame of each other
@@ -663,7 +669,7 @@ def label_candidates(
 
     out["label"] = label
     out["label_name"] = label_name
-    out["event_id"] = event_id
+    out["event_id"] = pd.Series(event_id, index=out.index, dtype=object)
     out["event_dt"] = event_dt
     return out
 

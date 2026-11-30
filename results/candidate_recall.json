@@ -1,0 +1,8026 @@
+{
+ "tolerance_s": 0.5,
+ "candidate_config": {
+  "smooth_window_s": 0.12,
+  "accel_window_s": 0.2,
+  "accel_threshold": 10.0,
+  "direction_change_deg": 30.0,
+  "min_speed": 2.0,
+  "max_player_dist_m": 2.0,
+  "player_window_s": 0.2,
+  "reach_height_m": 2.0,
+  "alive_margin_s": 0.4,
+  "peak_radius_s": 0.08,
+  "merge_within_s": 0.3,
+  "nms_rounds": 3
+ },
+ "label_clock": "per-period constant offset, player-aware (estimate_time_offsets with match=...)",
+ "event_type_to_class": {
+  "pass": "pass",
+  "shot": "shot",
+  "TacklingGame": "other",
+  "OtherBallAction": "other",
+  "recovery": "other",
+  "BallDeflection": "other",
+  "Nutmeg": "other",
+  "Delete": null,
+  "ball_out": null,
+  "foul_committed": null,
+  "substitution": null,
+  "card": null,
+  "PenaltyNotAwarded": null,
+  "Offside": null,
+  "RefereeBall": null,
+  "SpectacularPlay": null,
+  "ChanceWithoutShot": null,
+  "VideoAssistantAction": null,
+  "PossessionLossBeforeGoal": null,
+  "Run": null,
+  "FairPlay": null,
+  "PlayerNotSentOff": null,
+  "CautionTeamofficial": null,
+  "OtherPlayerAction": null,
+  "SitterPrevented": null,
+  "FaultExecution": null,
+  "GoalDisallowed": null
+ },
+ "decision_rule": {
+  "rule": "if the one-to-one label matching rate for passes and shots at 0.5 s after clock alignment is under 80%, widen the tolerance to 1 s (PLAN fallback)",
+  "matching_rate_pass_shot_0.5": 0.664099,
+  "matching_rate_pass_shot_1.0": 0.863585,
+  "triggered": true,
+  "recommended_tolerance_s": 1.0
+ },
+ "recall": {
+  "raw": [
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 308,
+    "match_id": "J03WPY",
+    "recall": 0.345679
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 5,
+    "match_id": "J03WPY",
+    "recall": 0.192308
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 313,
+    "match_id": "J03WPY",
+    "recall": 0.34133
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 160,
+    "match_id": "J03WPY",
+    "recall": 0.36036
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 473,
+    "match_id": "J03WPY",
+    "recall": 0.347539
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 580,
+    "match_id": "J03WPY",
+    "recall": 0.650954
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 10,
+    "match_id": "J03WPY",
+    "recall": 0.384615
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 590,
+    "match_id": "J03WPY",
+    "recall": 0.643402
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 266,
+    "match_id": "J03WPY",
+    "recall": 0.599099
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 856,
+    "match_id": "J03WPY",
+    "recall": 0.628949
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 804,
+    "match_id": "J03WPY",
+    "recall": 0.902357
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 14,
+    "match_id": "J03WPY",
+    "recall": 0.538462
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 818,
+    "match_id": "J03WPY",
+    "recall": 0.892039
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 354,
+    "match_id": "J03WPY",
+    "recall": 0.797297
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1172,
+    "match_id": "J03WPY",
+    "recall": 0.861132
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 452,
+    "match_id": "J03WMX",
+    "recall": 0.45935
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 5,
+    "match_id": "J03WMX",
+    "recall": 0.238095
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 457,
+    "match_id": "J03WMX",
+    "recall": 0.454726
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 196,
+    "match_id": "J03WMX",
+    "recall": 0.380583
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 653,
+    "match_id": "J03WMX",
+    "recall": 0.429605
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 731,
+    "match_id": "J03WMX",
+    "recall": 0.742886
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 7,
+    "match_id": "J03WMX",
+    "recall": 0.333333
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 738,
+    "match_id": "J03WMX",
+    "recall": 0.734328
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 315,
+    "match_id": "J03WMX",
+    "recall": 0.61165
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1053,
+    "match_id": "J03WMX",
+    "recall": 0.692763
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 915,
+    "match_id": "J03WMX",
+    "recall": 0.929878
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 12,
+    "match_id": "J03WMX",
+    "recall": 0.571429
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 927,
+    "match_id": "J03WMX",
+    "recall": 0.922388
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 436,
+    "match_id": "J03WMX",
+    "recall": 0.846602
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1363,
+    "match_id": "J03WMX",
+    "recall": 0.896711
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 295,
+    "match_id": "J03WN1",
+    "recall": 0.40522
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 12,
+    "match_id": "J03WN1",
+    "recall": 0.571429
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 307,
+    "match_id": "J03WN1",
+    "recall": 0.40988
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 174,
+    "match_id": "J03WN1",
+    "recall": 0.399083
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 481,
+    "match_id": "J03WN1",
+    "recall": 0.405907
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 489,
+    "match_id": "J03WN1",
+    "recall": 0.671703
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 15,
+    "match_id": "J03WN1",
+    "recall": 0.714286
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 504,
+    "match_id": "J03WN1",
+    "recall": 0.672897
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 287,
+    "match_id": "J03WN1",
+    "recall": 0.658257
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 791,
+    "match_id": "J03WN1",
+    "recall": 0.667511
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 641,
+    "match_id": "J03WN1",
+    "recall": 0.880495
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 17,
+    "match_id": "J03WN1",
+    "recall": 0.809524
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 658,
+    "match_id": "J03WN1",
+    "recall": 0.878505
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 380,
+    "match_id": "J03WN1",
+    "recall": 0.87156
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 1038,
+    "match_id": "J03WN1",
+    "recall": 0.875949
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 253,
+    "match_id": "J03WOH",
+    "recall": 0.331586
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 8,
+    "match_id": "J03WOH",
+    "recall": 0.296296
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 261,
+    "match_id": "J03WOH",
+    "recall": 0.33038
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 156,
+    "match_id": "J03WOH",
+    "recall": 0.367059
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 417,
+    "match_id": "J03WOH",
+    "recall": 0.34321
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 460,
+    "match_id": "J03WOH",
+    "recall": 0.602883
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 15,
+    "match_id": "J03WOH",
+    "recall": 0.555556
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 475,
+    "match_id": "J03WOH",
+    "recall": 0.601266
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 260,
+    "match_id": "J03WOH",
+    "recall": 0.611765
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 735,
+    "match_id": "J03WOH",
+    "recall": 0.604938
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 654,
+    "match_id": "J03WOH",
+    "recall": 0.857143
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 19,
+    "match_id": "J03WOH",
+    "recall": 0.703704
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 673,
+    "match_id": "J03WOH",
+    "recall": 0.851899
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 359,
+    "match_id": "J03WOH",
+    "recall": 0.844706
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 1032,
+    "match_id": "J03WOH",
+    "recall": 0.849383
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 300,
+    "match_id": "J03WOY",
+    "recall": 0.346021
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 3,
+    "match_id": "J03WOY",
+    "recall": 0.136364
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 303,
+    "match_id": "J03WOY",
+    "recall": 0.340832
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 129,
+    "match_id": "J03WOY",
+    "recall": 0.289888
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 432,
+    "match_id": "J03WOY",
+    "recall": 0.323838
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 562,
+    "match_id": "J03WOY",
+    "recall": 0.648212
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 8,
+    "match_id": "J03WOY",
+    "recall": 0.363636
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 570,
+    "match_id": "J03WOY",
+    "recall": 0.64117
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 251,
+    "match_id": "J03WOY",
+    "recall": 0.564045
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 821,
+    "match_id": "J03WOY",
+    "recall": 0.615442
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 775,
+    "match_id": "J03WOY",
+    "recall": 0.893887
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 14,
+    "match_id": "J03WOY",
+    "recall": 0.636364
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 789,
+    "match_id": "J03WOY",
+    "recall": 0.887514
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 360,
+    "match_id": "J03WOY",
+    "recall": 0.808989
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1149,
+    "match_id": "J03WOY",
+    "recall": 0.861319
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 336,
+    "match_id": "J03WQQ",
+    "recall": 0.363243
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 12,
+    "match_id": "J03WQQ",
+    "recall": 0.444444
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 348,
+    "match_id": "J03WQQ",
+    "recall": 0.365546
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 185,
+    "match_id": "J03WQQ",
+    "recall": 0.387841
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 533,
+    "match_id": "J03WQQ",
+    "recall": 0.372988
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 585,
+    "match_id": "J03WQQ",
+    "recall": 0.632432
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 16,
+    "match_id": "J03WQQ",
+    "recall": 0.592593
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 601,
+    "match_id": "J03WQQ",
+    "recall": 0.631303
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 289,
+    "match_id": "J03WQQ",
+    "recall": 0.60587
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 890,
+    "match_id": "J03WQQ",
+    "recall": 0.622813
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 797,
+    "match_id": "J03WQQ",
+    "recall": 0.861622
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 18,
+    "match_id": "J03WQQ",
+    "recall": 0.666667
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 815,
+    "match_id": "J03WQQ",
+    "recall": 0.856092
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 400,
+    "match_id": "J03WQQ",
+    "recall": 0.838574
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1215,
+    "match_id": "J03WQQ",
+    "recall": 0.850245
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 319,
+    "match_id": "J03WR9",
+    "recall": 0.353659
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 5,
+    "match_id": "J03WR9",
+    "recall": 0.185185
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 324,
+    "match_id": "J03WR9",
+    "recall": 0.348762
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 106,
+    "match_id": "J03WR9",
+    "recall": 0.31085
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 430,
+    "match_id": "J03WR9",
+    "recall": 0.338583
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 572,
+    "match_id": "J03WR9",
+    "recall": 0.634146
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 11,
+    "match_id": "J03WR9",
+    "recall": 0.407407
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 583,
+    "match_id": "J03WR9",
+    "recall": 0.627557
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 197,
+    "match_id": "J03WR9",
+    "recall": 0.577713
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 780,
+    "match_id": "J03WR9",
+    "recall": 0.614173
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 798,
+    "match_id": "J03WR9",
+    "recall": 0.884701
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 16,
+    "match_id": "J03WR9",
+    "recall": 0.592593
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 814,
+    "match_id": "J03WR9",
+    "recall": 0.876211
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 273,
+    "match_id": "J03WR9",
+    "recall": 0.800587
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1087,
+    "match_id": "J03WR9",
+    "recall": 0.855906
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 2263,
+    "match_id": "ALL",
+    "recall": 0.373432
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 50,
+    "match_id": "ALL",
+    "recall": 0.292398
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 2313,
+    "match_id": "ALL",
+    "recall": 0.371208
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1106,
+    "match_id": "ALL",
+    "recall": 0.358741
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 3419,
+    "match_id": "ALL",
+    "recall": 0.367082
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 3979,
+    "match_id": "ALL",
+    "recall": 0.656601
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 82,
+    "match_id": "ALL",
+    "recall": 0.479532
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 4061,
+    "match_id": "ALL",
+    "recall": 0.651741
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1865,
+    "match_id": "ALL",
+    "recall": 0.60493
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 5926,
+    "match_id": "ALL",
+    "recall": 0.636247
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5384,
+    "match_id": "ALL",
+    "recall": 0.888449
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 110,
+    "match_id": "ALL",
+    "recall": 0.643275
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5494,
+    "match_id": "ALL",
+    "recall": 0.88172
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2562,
+    "match_id": "ALL",
+    "recall": 0.831009
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 8056,
+    "match_id": "ALL",
+    "recall": 0.864935
+   }
+  ],
+  "aligned": [
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 327,
+    "match_id": "J03WPY",
+    "recall": 0.367003
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 6,
+    "match_id": "J03WPY",
+    "recall": 0.230769
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 333,
+    "match_id": "J03WPY",
+    "recall": 0.363141
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 158,
+    "match_id": "J03WPY",
+    "recall": 0.355856
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 491,
+    "match_id": "J03WPY",
+    "recall": 0.360764
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 602,
+    "match_id": "J03WPY",
+    "recall": 0.675645
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 9,
+    "match_id": "J03WPY",
+    "recall": 0.346154
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 611,
+    "match_id": "J03WPY",
+    "recall": 0.666303
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 250,
+    "match_id": "J03WPY",
+    "recall": 0.563063
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 861,
+    "match_id": "J03WPY",
+    "recall": 0.632623
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 787,
+    "match_id": "J03WPY",
+    "recall": 0.883277
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 15,
+    "match_id": "J03WPY",
+    "recall": 0.576923
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 802,
+    "match_id": "J03WPY",
+    "recall": 0.874591
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 360,
+    "match_id": "J03WPY",
+    "recall": 0.810811
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1162,
+    "match_id": "J03WPY",
+    "recall": 0.853784
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 445,
+    "match_id": "J03WMX",
+    "recall": 0.452236
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 5,
+    "match_id": "J03WMX",
+    "recall": 0.238095
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 450,
+    "match_id": "J03WMX",
+    "recall": 0.447761
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 186,
+    "match_id": "J03WMX",
+    "recall": 0.361165
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 636,
+    "match_id": "J03WMX",
+    "recall": 0.418421
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 753,
+    "match_id": "J03WMX",
+    "recall": 0.765244
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 12,
+    "match_id": "J03WMX",
+    "recall": 0.571429
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 765,
+    "match_id": "J03WMX",
+    "recall": 0.761194
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 330,
+    "match_id": "J03WMX",
+    "recall": 0.640777
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1095,
+    "match_id": "J03WMX",
+    "recall": 0.720395
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 917,
+    "match_id": "J03WMX",
+    "recall": 0.931911
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 15,
+    "match_id": "J03WMX",
+    "recall": 0.714286
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 932,
+    "match_id": "J03WMX",
+    "recall": 0.927363
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 441,
+    "match_id": "J03WMX",
+    "recall": 0.856311
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1373,
+    "match_id": "J03WMX",
+    "recall": 0.903289
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 292,
+    "match_id": "J03WN1",
+    "recall": 0.401099
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 11,
+    "match_id": "J03WN1",
+    "recall": 0.52381
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 303,
+    "match_id": "J03WN1",
+    "recall": 0.404539
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 189,
+    "match_id": "J03WN1",
+    "recall": 0.433486
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 492,
+    "match_id": "J03WN1",
+    "recall": 0.41519
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 500,
+    "match_id": "J03WN1",
+    "recall": 0.686813
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 13,
+    "match_id": "J03WN1",
+    "recall": 0.619048
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 513,
+    "match_id": "J03WN1",
+    "recall": 0.684913
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 280,
+    "match_id": "J03WN1",
+    "recall": 0.642202
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 793,
+    "match_id": "J03WN1",
+    "recall": 0.669198
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 648,
+    "match_id": "J03WN1",
+    "recall": 0.89011
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 16,
+    "match_id": "J03WN1",
+    "recall": 0.761905
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 664,
+    "match_id": "J03WN1",
+    "recall": 0.886515
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 373,
+    "match_id": "J03WN1",
+    "recall": 0.855505
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 1037,
+    "match_id": "J03WN1",
+    "recall": 0.875105
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 260,
+    "match_id": "J03WOH",
+    "recall": 0.34076
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 9,
+    "match_id": "J03WOH",
+    "recall": 0.333333
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 269,
+    "match_id": "J03WOH",
+    "recall": 0.340506
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 147,
+    "match_id": "J03WOH",
+    "recall": 0.345882
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 416,
+    "match_id": "J03WOH",
+    "recall": 0.342387
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 501,
+    "match_id": "J03WOH",
+    "recall": 0.656619
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 16,
+    "match_id": "J03WOH",
+    "recall": 0.592593
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 517,
+    "match_id": "J03WOH",
+    "recall": 0.65443
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 258,
+    "match_id": "J03WOH",
+    "recall": 0.607059
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 775,
+    "match_id": "J03WOH",
+    "recall": 0.63786
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 669,
+    "match_id": "J03WOH",
+    "recall": 0.876802
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 22,
+    "match_id": "J03WOH",
+    "recall": 0.814815
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 691,
+    "match_id": "J03WOH",
+    "recall": 0.874684
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 349,
+    "match_id": "J03WOH",
+    "recall": 0.821176
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 1040,
+    "match_id": "J03WOH",
+    "recall": 0.855967
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 300,
+    "match_id": "J03WOY",
+    "recall": 0.346021
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 2,
+    "match_id": "J03WOY",
+    "recall": 0.090909
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 302,
+    "match_id": "J03WOY",
+    "recall": 0.339708
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 150,
+    "match_id": "J03WOY",
+    "recall": 0.337079
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 452,
+    "match_id": "J03WOY",
+    "recall": 0.338831
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 585,
+    "match_id": "J03WOY",
+    "recall": 0.67474
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 8,
+    "match_id": "J03WOY",
+    "recall": 0.363636
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 593,
+    "match_id": "J03WOY",
+    "recall": 0.667042
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 260,
+    "match_id": "J03WOY",
+    "recall": 0.58427
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 853,
+    "match_id": "J03WOY",
+    "recall": 0.63943
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 798,
+    "match_id": "J03WOY",
+    "recall": 0.920415
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 15,
+    "match_id": "J03WOY",
+    "recall": 0.681818
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 813,
+    "match_id": "J03WOY",
+    "recall": 0.914511
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 361,
+    "match_id": "J03WOY",
+    "recall": 0.811236
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1174,
+    "match_id": "J03WOY",
+    "recall": 0.88006
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 349,
+    "match_id": "J03WQQ",
+    "recall": 0.377297
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 7,
+    "match_id": "J03WQQ",
+    "recall": 0.259259
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 356,
+    "match_id": "J03WQQ",
+    "recall": 0.37395
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 151,
+    "match_id": "J03WQQ",
+    "recall": 0.316562
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 507,
+    "match_id": "J03WQQ",
+    "recall": 0.354794
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 621,
+    "match_id": "J03WQQ",
+    "recall": 0.671351
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 16,
+    "match_id": "J03WQQ",
+    "recall": 0.592593
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 637,
+    "match_id": "J03WQQ",
+    "recall": 0.669118
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 283,
+    "match_id": "J03WQQ",
+    "recall": 0.593291
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 920,
+    "match_id": "J03WQQ",
+    "recall": 0.643807
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 790,
+    "match_id": "J03WQQ",
+    "recall": 0.854054
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 20,
+    "match_id": "J03WQQ",
+    "recall": 0.740741
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 810,
+    "match_id": "J03WQQ",
+    "recall": 0.85084
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 397,
+    "match_id": "J03WQQ",
+    "recall": 0.832285
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1207,
+    "match_id": "J03WQQ",
+    "recall": 0.844647
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 315,
+    "match_id": "J03WR9",
+    "recall": 0.349224
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 5,
+    "match_id": "J03WR9",
+    "recall": 0.185185
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 320,
+    "match_id": "J03WR9",
+    "recall": 0.344456
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 119,
+    "match_id": "J03WR9",
+    "recall": 0.348974
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 439,
+    "match_id": "J03WR9",
+    "recall": 0.345669
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 582,
+    "match_id": "J03WR9",
+    "recall": 0.645233
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 9,
+    "match_id": "J03WR9",
+    "recall": 0.333333
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 591,
+    "match_id": "J03WR9",
+    "recall": 0.636168
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 200,
+    "match_id": "J03WR9",
+    "recall": 0.58651
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 791,
+    "match_id": "J03WR9",
+    "recall": 0.622835
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 807,
+    "match_id": "J03WR9",
+    "recall": 0.894678
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 17,
+    "match_id": "J03WR9",
+    "recall": 0.62963
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 824,
+    "match_id": "J03WR9",
+    "recall": 0.886975
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 270,
+    "match_id": "J03WR9",
+    "recall": 0.791789
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1094,
+    "match_id": "J03WR9",
+    "recall": 0.861417
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 2288,
+    "match_id": "ALL",
+    "recall": 0.377558
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 45,
+    "match_id": "ALL",
+    "recall": 0.263158
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 2333,
+    "match_id": "ALL",
+    "recall": 0.374418
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1100,
+    "match_id": "ALL",
+    "recall": 0.356795
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 3433,
+    "match_id": "ALL",
+    "recall": 0.368585
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 4144,
+    "match_id": "ALL",
+    "recall": 0.683828
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 83,
+    "match_id": "ALL",
+    "recall": 0.48538
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 4227,
+    "match_id": "ALL",
+    "recall": 0.678382
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1861,
+    "match_id": "ALL",
+    "recall": 0.603633
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 6088,
+    "match_id": "ALL",
+    "recall": 0.65364
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5416,
+    "match_id": "ALL",
+    "recall": 0.893729
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 120,
+    "match_id": "ALL",
+    "recall": 0.701754
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5536,
+    "match_id": "ALL",
+    "recall": 0.888461
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2551,
+    "match_id": "ALL",
+    "recall": 0.827441
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 8087,
+    "match_id": "ALL",
+    "recall": 0.868263
+   }
+  ],
+  "diag_aligned_time_only": [
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 325,
+    "match_id": "J03WPY",
+    "recall": 0.364759
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 4,
+    "match_id": "J03WPY",
+    "recall": 0.153846
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 329,
+    "match_id": "J03WPY",
+    "recall": 0.358779
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 162,
+    "match_id": "J03WPY",
+    "recall": 0.364865
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 491,
+    "match_id": "J03WPY",
+    "recall": 0.360764
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 608,
+    "match_id": "J03WPY",
+    "recall": 0.682379
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 8,
+    "match_id": "J03WPY",
+    "recall": 0.307692
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 616,
+    "match_id": "J03WPY",
+    "recall": 0.671756
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 261,
+    "match_id": "J03WPY",
+    "recall": 0.587838
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 877,
+    "match_id": "J03WPY",
+    "recall": 0.644379
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 796,
+    "match_id": "J03WPY",
+    "recall": 0.893378
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 13,
+    "match_id": "J03WPY",
+    "recall": 0.5
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 809,
+    "match_id": "J03WPY",
+    "recall": 0.882225
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 345,
+    "match_id": "J03WPY",
+    "recall": 0.777027
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1154,
+    "match_id": "J03WPY",
+    "recall": 0.847906
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 445,
+    "match_id": "J03WMX",
+    "recall": 0.452236
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 6,
+    "match_id": "J03WMX",
+    "recall": 0.285714
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 451,
+    "match_id": "J03WMX",
+    "recall": 0.448756
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 198,
+    "match_id": "J03WMX",
+    "recall": 0.384466
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 649,
+    "match_id": "J03WMX",
+    "recall": 0.426974
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 755,
+    "match_id": "J03WMX",
+    "recall": 0.767276
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 10,
+    "match_id": "J03WMX",
+    "recall": 0.47619
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 765,
+    "match_id": "J03WMX",
+    "recall": 0.761194
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 325,
+    "match_id": "J03WMX",
+    "recall": 0.631068
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1090,
+    "match_id": "J03WMX",
+    "recall": 0.717105
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 911,
+    "match_id": "J03WMX",
+    "recall": 0.925813
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 15,
+    "match_id": "J03WMX",
+    "recall": 0.714286
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 926,
+    "match_id": "J03WMX",
+    "recall": 0.921393
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 444,
+    "match_id": "J03WMX",
+    "recall": 0.862136
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1370,
+    "match_id": "J03WMX",
+    "recall": 0.901316
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 293,
+    "match_id": "J03WN1",
+    "recall": 0.402473
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 5,
+    "match_id": "J03WN1",
+    "recall": 0.238095
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 298,
+    "match_id": "J03WN1",
+    "recall": 0.397864
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 169,
+    "match_id": "J03WN1",
+    "recall": 0.387615
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 467,
+    "match_id": "J03WN1",
+    "recall": 0.394093
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 536,
+    "match_id": "J03WN1",
+    "recall": 0.736264
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 8,
+    "match_id": "J03WN1",
+    "recall": 0.380952
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 544,
+    "match_id": "J03WN1",
+    "recall": 0.726302
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 269,
+    "match_id": "J03WN1",
+    "recall": 0.616972
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 813,
+    "match_id": "J03WN1",
+    "recall": 0.686076
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 671,
+    "match_id": "J03WN1",
+    "recall": 0.921703
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 14,
+    "match_id": "J03WN1",
+    "recall": 0.666667
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 685,
+    "match_id": "J03WN1",
+    "recall": 0.914553
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 375,
+    "match_id": "J03WN1",
+    "recall": 0.860092
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 1060,
+    "match_id": "J03WN1",
+    "recall": 0.894515
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 286,
+    "match_id": "J03WOH",
+    "recall": 0.374836
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 13,
+    "match_id": "J03WOH",
+    "recall": 0.481481
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 299,
+    "match_id": "J03WOH",
+    "recall": 0.378481
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 145,
+    "match_id": "J03WOH",
+    "recall": 0.341176
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 444,
+    "match_id": "J03WOH",
+    "recall": 0.365432
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 519,
+    "match_id": "J03WOH",
+    "recall": 0.68021
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 16,
+    "match_id": "J03WOH",
+    "recall": 0.592593
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 535,
+    "match_id": "J03WOH",
+    "recall": 0.677215
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 239,
+    "match_id": "J03WOH",
+    "recall": 0.562353
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 774,
+    "match_id": "J03WOH",
+    "recall": 0.637037
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 692,
+    "match_id": "J03WOH",
+    "recall": 0.906946
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 17,
+    "match_id": "J03WOH",
+    "recall": 0.62963
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 709,
+    "match_id": "J03WOH",
+    "recall": 0.897468
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 337,
+    "match_id": "J03WOH",
+    "recall": 0.792941
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 1046,
+    "match_id": "J03WOH",
+    "recall": 0.860905
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 342,
+    "match_id": "J03WOY",
+    "recall": 0.394464
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 4,
+    "match_id": "J03WOY",
+    "recall": 0.181818
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 346,
+    "match_id": "J03WOY",
+    "recall": 0.389201
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 148,
+    "match_id": "J03WOY",
+    "recall": 0.332584
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 494,
+    "match_id": "J03WOY",
+    "recall": 0.370315
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 620,
+    "match_id": "J03WOY",
+    "recall": 0.71511
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 6,
+    "match_id": "J03WOY",
+    "recall": 0.272727
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 626,
+    "match_id": "J03WOY",
+    "recall": 0.704162
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 251,
+    "match_id": "J03WOY",
+    "recall": 0.564045
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 877,
+    "match_id": "J03WOY",
+    "recall": 0.657421
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 803,
+    "match_id": "J03WOY",
+    "recall": 0.926182
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 9,
+    "match_id": "J03WOY",
+    "recall": 0.409091
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 812,
+    "match_id": "J03WOY",
+    "recall": 0.913386
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 350,
+    "match_id": "J03WOY",
+    "recall": 0.786517
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1162,
+    "match_id": "J03WOY",
+    "recall": 0.871064
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 370,
+    "match_id": "J03WQQ",
+    "recall": 0.4
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 7,
+    "match_id": "J03WQQ",
+    "recall": 0.259259
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 377,
+    "match_id": "J03WQQ",
+    "recall": 0.396008
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 146,
+    "match_id": "J03WQQ",
+    "recall": 0.30608
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 523,
+    "match_id": "J03WQQ",
+    "recall": 0.36599
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 661,
+    "match_id": "J03WQQ",
+    "recall": 0.714595
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 13,
+    "match_id": "J03WQQ",
+    "recall": 0.481481
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 674,
+    "match_id": "J03WQQ",
+    "recall": 0.707983
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 242,
+    "match_id": "J03WQQ",
+    "recall": 0.507338
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 916,
+    "match_id": "J03WQQ",
+    "recall": 0.641008
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 829,
+    "match_id": "J03WQQ",
+    "recall": 0.896216
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 15,
+    "match_id": "J03WQQ",
+    "recall": 0.555556
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 844,
+    "match_id": "J03WQQ",
+    "recall": 0.886555
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 358,
+    "match_id": "J03WQQ",
+    "recall": 0.750524
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1202,
+    "match_id": "J03WQQ",
+    "recall": 0.841148
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 325,
+    "match_id": "J03WR9",
+    "recall": 0.36031
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 4,
+    "match_id": "J03WR9",
+    "recall": 0.148148
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 329,
+    "match_id": "J03WR9",
+    "recall": 0.354144
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 99,
+    "match_id": "J03WR9",
+    "recall": 0.290323
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 428,
+    "match_id": "J03WR9",
+    "recall": 0.337008
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 601,
+    "match_id": "J03WR9",
+    "recall": 0.666297
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 10,
+    "match_id": "J03WR9",
+    "recall": 0.37037
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 611,
+    "match_id": "J03WR9",
+    "recall": 0.657696
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 193,
+    "match_id": "J03WR9",
+    "recall": 0.565982
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 804,
+    "match_id": "J03WR9",
+    "recall": 0.633071
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 811,
+    "match_id": "J03WR9",
+    "recall": 0.899113
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 14,
+    "match_id": "J03WR9",
+    "recall": 0.518519
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 825,
+    "match_id": "J03WR9",
+    "recall": 0.888052
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 275,
+    "match_id": "J03WR9",
+    "recall": 0.806452
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1100,
+    "match_id": "J03WR9",
+    "recall": 0.866142
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 2386,
+    "match_id": "ALL",
+    "recall": 0.393729
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 43,
+    "match_id": "ALL",
+    "recall": 0.251462
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 2429,
+    "match_id": "ALL",
+    "recall": 0.389825
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1067,
+    "match_id": "ALL",
+    "recall": 0.346091
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 3496,
+    "match_id": "ALL",
+    "recall": 0.375349
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 4300,
+    "match_id": "ALL",
+    "recall": 0.709571
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 71,
+    "match_id": "ALL",
+    "recall": 0.415205
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 4371,
+    "match_id": "ALL",
+    "recall": 0.701493
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1780,
+    "match_id": "ALL",
+    "recall": 0.57736
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 6151,
+    "match_id": "ALL",
+    "recall": 0.660404
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5513,
+    "match_id": "ALL",
+    "recall": 0.909736
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 97,
+    "match_id": "ALL",
+    "recall": 0.567251
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5610,
+    "match_id": "ALL",
+    "recall": 0.900337
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2484,
+    "match_id": "ALL",
+    "recall": 0.805709
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 8094,
+    "match_id": "ALL",
+    "recall": 0.869014
+   }
+  ],
+  "diag_local_offset": [
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 326,
+    "match_id": "J03WPY",
+    "recall": 0.365881
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 8,
+    "match_id": "J03WPY",
+    "recall": 0.307692
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 334,
+    "match_id": "J03WPY",
+    "recall": 0.364231
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 165,
+    "match_id": "J03WPY",
+    "recall": 0.371622
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 499,
+    "match_id": "J03WPY",
+    "recall": 0.366642
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 616,
+    "match_id": "J03WPY",
+    "recall": 0.691358
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 12,
+    "match_id": "J03WPY",
+    "recall": 0.461538
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 628,
+    "match_id": "J03WPY",
+    "recall": 0.684842
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 260,
+    "match_id": "J03WPY",
+    "recall": 0.585586
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 888,
+    "match_id": "J03WPY",
+    "recall": 0.652461
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 791,
+    "match_id": "J03WPY",
+    "recall": 0.887767
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 15,
+    "match_id": "J03WPY",
+    "recall": 0.576923
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 806,
+    "match_id": "J03WPY",
+    "recall": 0.878953
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 353,
+    "match_id": "J03WPY",
+    "recall": 0.795045
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1159,
+    "match_id": "J03WPY",
+    "recall": 0.85158
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 430,
+    "match_id": "J03WMX",
+    "recall": 0.436992
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 4,
+    "match_id": "J03WMX",
+    "recall": 0.190476
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 434,
+    "match_id": "J03WMX",
+    "recall": 0.431841
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 201,
+    "match_id": "J03WMX",
+    "recall": 0.390291
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 635,
+    "match_id": "J03WMX",
+    "recall": 0.417763
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 760,
+    "match_id": "J03WMX",
+    "recall": 0.772358
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 11,
+    "match_id": "J03WMX",
+    "recall": 0.52381
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 771,
+    "match_id": "J03WMX",
+    "recall": 0.767164
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 337,
+    "match_id": "J03WMX",
+    "recall": 0.654369
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1108,
+    "match_id": "J03WMX",
+    "recall": 0.728947
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 912,
+    "match_id": "J03WMX",
+    "recall": 0.926829
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 16,
+    "match_id": "J03WMX",
+    "recall": 0.761905
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 928,
+    "match_id": "J03WMX",
+    "recall": 0.923383
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 443,
+    "match_id": "J03WMX",
+    "recall": 0.860194
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1371,
+    "match_id": "J03WMX",
+    "recall": 0.901974
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 296,
+    "match_id": "J03WN1",
+    "recall": 0.406593
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 11,
+    "match_id": "J03WN1",
+    "recall": 0.52381
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 307,
+    "match_id": "J03WN1",
+    "recall": 0.40988
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 181,
+    "match_id": "J03WN1",
+    "recall": 0.415138
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 488,
+    "match_id": "J03WN1",
+    "recall": 0.411814
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 521,
+    "match_id": "J03WN1",
+    "recall": 0.715659
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 14,
+    "match_id": "J03WN1",
+    "recall": 0.666667
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 535,
+    "match_id": "J03WN1",
+    "recall": 0.714286
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 280,
+    "match_id": "J03WN1",
+    "recall": 0.642202
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 815,
+    "match_id": "J03WN1",
+    "recall": 0.687764
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 643,
+    "match_id": "J03WN1",
+    "recall": 0.883242
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 16,
+    "match_id": "J03WN1",
+    "recall": 0.761905
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 659,
+    "match_id": "J03WN1",
+    "recall": 0.87984
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 383,
+    "match_id": "J03WN1",
+    "recall": 0.87844
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 1042,
+    "match_id": "J03WN1",
+    "recall": 0.879325
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 281,
+    "match_id": "J03WOH",
+    "recall": 0.368283
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 12,
+    "match_id": "J03WOH",
+    "recall": 0.444444
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 293,
+    "match_id": "J03WOH",
+    "recall": 0.370886
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 130,
+    "match_id": "J03WOH",
+    "recall": 0.305882
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 423,
+    "match_id": "J03WOH",
+    "recall": 0.348148
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 512,
+    "match_id": "J03WOH",
+    "recall": 0.671035
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 17,
+    "match_id": "J03WOH",
+    "recall": 0.62963
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 529,
+    "match_id": "J03WOH",
+    "recall": 0.66962
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 255,
+    "match_id": "J03WOH",
+    "recall": 0.6
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 784,
+    "match_id": "J03WOH",
+    "recall": 0.645267
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 673,
+    "match_id": "J03WOH",
+    "recall": 0.882045
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 22,
+    "match_id": "J03WOH",
+    "recall": 0.814815
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 695,
+    "match_id": "J03WOH",
+    "recall": 0.879747
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 356,
+    "match_id": "J03WOH",
+    "recall": 0.837647
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 1051,
+    "match_id": "J03WOH",
+    "recall": 0.865021
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 324,
+    "match_id": "J03WOY",
+    "recall": 0.373702
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 4,
+    "match_id": "J03WOY",
+    "recall": 0.181818
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 328,
+    "match_id": "J03WOY",
+    "recall": 0.368954
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 141,
+    "match_id": "J03WOY",
+    "recall": 0.316854
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 469,
+    "match_id": "J03WOY",
+    "recall": 0.351574
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 619,
+    "match_id": "J03WOY",
+    "recall": 0.713956
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 9,
+    "match_id": "J03WOY",
+    "recall": 0.409091
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 628,
+    "match_id": "J03WOY",
+    "recall": 0.706412
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 246,
+    "match_id": "J03WOY",
+    "recall": 0.552809
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 874,
+    "match_id": "J03WOY",
+    "recall": 0.655172
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 792,
+    "match_id": "J03WOY",
+    "recall": 0.913495
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 14,
+    "match_id": "J03WOY",
+    "recall": 0.636364
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 806,
+    "match_id": "J03WOY",
+    "recall": 0.906637
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 369,
+    "match_id": "J03WOY",
+    "recall": 0.829213
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1175,
+    "match_id": "J03WOY",
+    "recall": 0.88081
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 366,
+    "match_id": "J03WQQ",
+    "recall": 0.395676
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 8,
+    "match_id": "J03WQQ",
+    "recall": 0.296296
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 374,
+    "match_id": "J03WQQ",
+    "recall": 0.392857
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 159,
+    "match_id": "J03WQQ",
+    "recall": 0.333333
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 533,
+    "match_id": "J03WQQ",
+    "recall": 0.372988
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 642,
+    "match_id": "J03WQQ",
+    "recall": 0.694054
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 16,
+    "match_id": "J03WQQ",
+    "recall": 0.592593
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 658,
+    "match_id": "J03WQQ",
+    "recall": 0.691176
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 288,
+    "match_id": "J03WQQ",
+    "recall": 0.603774
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 946,
+    "match_id": "J03WQQ",
+    "recall": 0.662001
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 808,
+    "match_id": "J03WQQ",
+    "recall": 0.873514
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 20,
+    "match_id": "J03WQQ",
+    "recall": 0.740741
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 828,
+    "match_id": "J03WQQ",
+    "recall": 0.869748
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 393,
+    "match_id": "J03WQQ",
+    "recall": 0.823899
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1221,
+    "match_id": "J03WQQ",
+    "recall": 0.854444
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 311,
+    "match_id": "J03WR9",
+    "recall": 0.344789
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 6,
+    "match_id": "J03WR9",
+    "recall": 0.222222
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 317,
+    "match_id": "J03WR9",
+    "recall": 0.341227
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 121,
+    "match_id": "J03WR9",
+    "recall": 0.354839
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 438,
+    "match_id": "J03WR9",
+    "recall": 0.344882
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 606,
+    "match_id": "J03WR9",
+    "recall": 0.67184
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 13,
+    "match_id": "J03WR9",
+    "recall": 0.481481
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 619,
+    "match_id": "J03WR9",
+    "recall": 0.666308
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 190,
+    "match_id": "J03WR9",
+    "recall": 0.557185
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 809,
+    "match_id": "J03WR9",
+    "recall": 0.637008
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 798,
+    "match_id": "J03WR9",
+    "recall": 0.884701
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 19,
+    "match_id": "J03WR9",
+    "recall": 0.703704
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 817,
+    "match_id": "J03WR9",
+    "recall": 0.87944
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 274,
+    "match_id": "J03WR9",
+    "recall": 0.803519
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1091,
+    "match_id": "J03WR9",
+    "recall": 0.859055
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 2334,
+    "match_id": "ALL",
+    "recall": 0.385149
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 53,
+    "match_id": "ALL",
+    "recall": 0.309942
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 2387,
+    "match_id": "ALL",
+    "recall": 0.383085
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1098,
+    "match_id": "ALL",
+    "recall": 0.356147
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 3485,
+    "match_id": "ALL",
+    "recall": 0.374168
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 4276,
+    "match_id": "ALL",
+    "recall": 0.705611
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 92,
+    "match_id": "ALL",
+    "recall": 0.538012
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 4368,
+    "match_id": "ALL",
+    "recall": 0.701011
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1856,
+    "match_id": "ALL",
+    "recall": 0.602011
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 6224,
+    "match_id": "ALL",
+    "recall": 0.668241
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5417,
+    "match_id": "ALL",
+    "recall": 0.893894
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 122,
+    "match_id": "ALL",
+    "recall": 0.71345
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5539,
+    "match_id": "ALL",
+    "recall": 0.888942
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2571,
+    "match_id": "ALL",
+    "recall": 0.833928
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 8110,
+    "match_id": "ALL",
+    "recall": 0.870732
+   }
+  ],
+  "diag_snapped": [
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 821,
+    "match_id": "J03WPY",
+    "recall": 0.921437
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 21,
+    "match_id": "J03WPY",
+    "recall": 0.807692
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 842,
+    "match_id": "J03WPY",
+    "recall": 0.918212
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 281,
+    "match_id": "J03WPY",
+    "recall": 0.632883
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1123,
+    "match_id": "J03WPY",
+    "recall": 0.825129
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 849,
+    "match_id": "J03WPY",
+    "recall": 0.952862
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 21,
+    "match_id": "J03WPY",
+    "recall": 0.807692
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 870,
+    "match_id": "J03WPY",
+    "recall": 0.948746
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 331,
+    "match_id": "J03WPY",
+    "recall": 0.745495
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1201,
+    "match_id": "J03WPY",
+    "recall": 0.882439
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 866,
+    "match_id": "J03WPY",
+    "recall": 0.971942
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 22,
+    "match_id": "J03WPY",
+    "recall": 0.846154
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 888,
+    "match_id": "J03WPY",
+    "recall": 0.968375
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 384,
+    "match_id": "J03WPY",
+    "recall": 0.864865
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1272,
+    "match_id": "J03WPY",
+    "recall": 0.934607
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 934,
+    "match_id": "J03WMX",
+    "recall": 0.949187
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 15,
+    "match_id": "J03WMX",
+    "recall": 0.714286
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 949,
+    "match_id": "J03WMX",
+    "recall": 0.944279
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 343,
+    "match_id": "J03WMX",
+    "recall": 0.666019
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1292,
+    "match_id": "J03WMX",
+    "recall": 0.85
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 950,
+    "match_id": "J03WMX",
+    "recall": 0.965447
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 16,
+    "match_id": "J03WMX",
+    "recall": 0.761905
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 966,
+    "match_id": "J03WMX",
+    "recall": 0.961194
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 413,
+    "match_id": "J03WMX",
+    "recall": 0.801942
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1379,
+    "match_id": "J03WMX",
+    "recall": 0.907237
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 967,
+    "match_id": "J03WMX",
+    "recall": 0.982724
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 17,
+    "match_id": "J03WMX",
+    "recall": 0.809524
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 984,
+    "match_id": "J03WMX",
+    "recall": 0.979104
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 469,
+    "match_id": "J03WMX",
+    "recall": 0.91068
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1453,
+    "match_id": "J03WMX",
+    "recall": 0.955921
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 698,
+    "match_id": "J03WN1",
+    "recall": 0.958791
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 19,
+    "match_id": "J03WN1",
+    "recall": 0.904762
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 717,
+    "match_id": "J03WN1",
+    "recall": 0.957276
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 322,
+    "match_id": "J03WN1",
+    "recall": 0.738532
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 1039,
+    "match_id": "J03WN1",
+    "recall": 0.876793
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 707,
+    "match_id": "J03WN1",
+    "recall": 0.971154
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 19,
+    "match_id": "J03WN1",
+    "recall": 0.904762
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 726,
+    "match_id": "J03WN1",
+    "recall": 0.969292
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 370,
+    "match_id": "J03WN1",
+    "recall": 0.848624
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 1096,
+    "match_id": "J03WN1",
+    "recall": 0.924895
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 715,
+    "match_id": "J03WN1",
+    "recall": 0.982143
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 19,
+    "match_id": "J03WN1",
+    "recall": 0.904762
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 734,
+    "match_id": "J03WN1",
+    "recall": 0.979973
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 403,
+    "match_id": "J03WN1",
+    "recall": 0.924312
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 1137,
+    "match_id": "J03WN1",
+    "recall": 0.959494
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 710,
+    "match_id": "J03WOH",
+    "recall": 0.930537
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 23,
+    "match_id": "J03WOH",
+    "recall": 0.851852
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 733,
+    "match_id": "J03WOH",
+    "recall": 0.927848
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 283,
+    "match_id": "J03WOH",
+    "recall": 0.665882
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 1016,
+    "match_id": "J03WOH",
+    "recall": 0.836214
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 728,
+    "match_id": "J03WOH",
+    "recall": 0.954128
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 24,
+    "match_id": "J03WOH",
+    "recall": 0.888889
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 752,
+    "match_id": "J03WOH",
+    "recall": 0.951899
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 331,
+    "match_id": "J03WOH",
+    "recall": 0.778824
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 1083,
+    "match_id": "J03WOH",
+    "recall": 0.891358
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 741,
+    "match_id": "J03WOH",
+    "recall": 0.971166
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 24,
+    "match_id": "J03WOH",
+    "recall": 0.888889
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 765,
+    "match_id": "J03WOH",
+    "recall": 0.968354
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 375,
+    "match_id": "J03WOH",
+    "recall": 0.882353
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 1140,
+    "match_id": "J03WOH",
+    "recall": 0.938272
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 829,
+    "match_id": "J03WOY",
+    "recall": 0.956171
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 18,
+    "match_id": "J03WOY",
+    "recall": 0.818182
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 847,
+    "match_id": "J03WOY",
+    "recall": 0.952756
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 305,
+    "match_id": "J03WOY",
+    "recall": 0.685393
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1152,
+    "match_id": "J03WOY",
+    "recall": 0.863568
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 843,
+    "match_id": "J03WOY",
+    "recall": 0.972318
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 19,
+    "match_id": "J03WOY",
+    "recall": 0.863636
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 862,
+    "match_id": "J03WOY",
+    "recall": 0.969629
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 348,
+    "match_id": "J03WOY",
+    "recall": 0.782022
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1210,
+    "match_id": "J03WOY",
+    "recall": 0.907046
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 858,
+    "match_id": "J03WOY",
+    "recall": 0.989619
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 19,
+    "match_id": "J03WOY",
+    "recall": 0.863636
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 877,
+    "match_id": "J03WOY",
+    "recall": 0.986502
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 395,
+    "match_id": "J03WOY",
+    "recall": 0.88764
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1272,
+    "match_id": "J03WOY",
+    "recall": 0.953523
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 862,
+    "match_id": "J03WQQ",
+    "recall": 0.931892
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 22,
+    "match_id": "J03WQQ",
+    "recall": 0.814815
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 884,
+    "match_id": "J03WQQ",
+    "recall": 0.928571
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 307,
+    "match_id": "J03WQQ",
+    "recall": 0.643606
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1191,
+    "match_id": "J03WQQ",
+    "recall": 0.83345
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 877,
+    "match_id": "J03WQQ",
+    "recall": 0.948108
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 23,
+    "match_id": "J03WQQ",
+    "recall": 0.851852
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 900,
+    "match_id": "J03WQQ",
+    "recall": 0.945378
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 373,
+    "match_id": "J03WQQ",
+    "recall": 0.781971
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1273,
+    "match_id": "J03WQQ",
+    "recall": 0.890833
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 884,
+    "match_id": "J03WQQ",
+    "recall": 0.955676
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 23,
+    "match_id": "J03WQQ",
+    "recall": 0.851852
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 907,
+    "match_id": "J03WQQ",
+    "recall": 0.952731
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 430,
+    "match_id": "J03WQQ",
+    "recall": 0.901468
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1337,
+    "match_id": "J03WQQ",
+    "recall": 0.935619
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 841,
+    "match_id": "J03WR9",
+    "recall": 0.932373
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 18,
+    "match_id": "J03WR9",
+    "recall": 0.666667
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 859,
+    "match_id": "J03WR9",
+    "recall": 0.92465
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 208,
+    "match_id": "J03WR9",
+    "recall": 0.609971
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1067,
+    "match_id": "J03WR9",
+    "recall": 0.840157
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 858,
+    "match_id": "J03WR9",
+    "recall": 0.95122
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 19,
+    "match_id": "J03WR9",
+    "recall": 0.703704
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 877,
+    "match_id": "J03WR9",
+    "recall": 0.944026
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 258,
+    "match_id": "J03WR9",
+    "recall": 0.756598
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1135,
+    "match_id": "J03WR9",
+    "recall": 0.893701
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 877,
+    "match_id": "J03WR9",
+    "recall": 0.972284
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 22,
+    "match_id": "J03WR9",
+    "recall": 0.814815
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 899,
+    "match_id": "J03WR9",
+    "recall": 0.967707
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 290,
+    "match_id": "J03WR9",
+    "recall": 0.85044
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1189,
+    "match_id": "J03WR9",
+    "recall": 0.93622
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5695,
+    "match_id": "ALL",
+    "recall": 0.939769
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 136,
+    "match_id": "ALL",
+    "recall": 0.795322
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5831,
+    "match_id": "ALL",
+    "recall": 0.935805
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2049,
+    "match_id": "ALL",
+    "recall": 0.664612
+   },
+   {
+    "tolerance_s": 0.25,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 7880,
+    "match_id": "ALL",
+    "recall": 0.846038
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5812,
+    "match_id": "ALL",
+    "recall": 0.959076
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 141,
+    "match_id": "ALL",
+    "recall": 0.824561
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5953,
+    "match_id": "ALL",
+    "recall": 0.955384
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2424,
+    "match_id": "ALL",
+    "recall": 0.786247
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 8377,
+    "match_id": "ALL",
+    "recall": 0.899399
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5908,
+    "match_id": "ALL",
+    "recall": 0.974917
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 146,
+    "match_id": "ALL",
+    "recall": 0.853801
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 6054,
+    "match_id": "ALL",
+    "recall": 0.971594
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2746,
+    "match_id": "ALL",
+    "recall": 0.890691
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 8800,
+    "match_id": "ALL",
+    "recall": 0.944814
+   }
+  ]
+ },
+ "matching": {
+  "raw": [
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 568,
+    "match_id": "J03WPY",
+    "recall": 0.637486
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 9,
+    "match_id": "J03WPY",
+    "recall": 0.346154
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 577,
+    "match_id": "J03WPY",
+    "recall": 0.629226
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 232,
+    "match_id": "J03WPY",
+    "recall": 0.522523
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 809,
+    "match_id": "J03WPY",
+    "recall": 0.594416
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 786,
+    "match_id": "J03WPY",
+    "recall": 0.882155
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 13,
+    "match_id": "J03WPY",
+    "recall": 0.5
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 799,
+    "match_id": "J03WPY",
+    "recall": 0.87132
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 309,
+    "match_id": "J03WPY",
+    "recall": 0.695946
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1108,
+    "match_id": "J03WPY",
+    "recall": 0.814107
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 719,
+    "match_id": "J03WMX",
+    "recall": 0.730691
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 6,
+    "match_id": "J03WMX",
+    "recall": 0.285714
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 725,
+    "match_id": "J03WMX",
+    "recall": 0.721393
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 268,
+    "match_id": "J03WMX",
+    "recall": 0.520388
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 993,
+    "match_id": "J03WMX",
+    "recall": 0.653289
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 893,
+    "match_id": "J03WMX",
+    "recall": 0.90752
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 11,
+    "match_id": "J03WMX",
+    "recall": 0.52381
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 904,
+    "match_id": "J03WMX",
+    "recall": 0.899502
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 369,
+    "match_id": "J03WMX",
+    "recall": 0.716505
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1273,
+    "match_id": "J03WMX",
+    "recall": 0.8375
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 476,
+    "match_id": "J03WN1",
+    "recall": 0.653846
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 14,
+    "match_id": "J03WN1",
+    "recall": 0.666667
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 490,
+    "match_id": "J03WN1",
+    "recall": 0.654206
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 256,
+    "match_id": "J03WN1",
+    "recall": 0.587156
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 746,
+    "match_id": "J03WN1",
+    "recall": 0.629536
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 623,
+    "match_id": "J03WN1",
+    "recall": 0.855769
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 17,
+    "match_id": "J03WN1",
+    "recall": 0.809524
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 640,
+    "match_id": "J03WN1",
+    "recall": 0.854473
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 348,
+    "match_id": "J03WN1",
+    "recall": 0.798165
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 988,
+    "match_id": "J03WN1",
+    "recall": 0.833755
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 448,
+    "match_id": "J03WOH",
+    "recall": 0.587156
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 15,
+    "match_id": "J03WOH",
+    "recall": 0.555556
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 463,
+    "match_id": "J03WOH",
+    "recall": 0.586076
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 233,
+    "match_id": "J03WOH",
+    "recall": 0.548235
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 696,
+    "match_id": "J03WOH",
+    "recall": 0.57284
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 636,
+    "match_id": "J03WOH",
+    "recall": 0.833552
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 18,
+    "match_id": "J03WOH",
+    "recall": 0.666667
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 654,
+    "match_id": "J03WOH",
+    "recall": 0.827848
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 306,
+    "match_id": "J03WOH",
+    "recall": 0.72
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 960,
+    "match_id": "J03WOH",
+    "recall": 0.790123
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 555,
+    "match_id": "J03WOY",
+    "recall": 0.640138
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 8,
+    "match_id": "J03WOY",
+    "recall": 0.363636
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 563,
+    "match_id": "J03WOY",
+    "recall": 0.633296
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 217,
+    "match_id": "J03WOY",
+    "recall": 0.48764
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 780,
+    "match_id": "J03WOY",
+    "recall": 0.584708
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 754,
+    "match_id": "J03WOY",
+    "recall": 0.869666
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 12,
+    "match_id": "J03WOY",
+    "recall": 0.545455
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 766,
+    "match_id": "J03WOY",
+    "recall": 0.861642
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 300,
+    "match_id": "J03WOY",
+    "recall": 0.674157
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1066,
+    "match_id": "J03WOY",
+    "recall": 0.7991
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 571,
+    "match_id": "J03WQQ",
+    "recall": 0.617297
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 16,
+    "match_id": "J03WQQ",
+    "recall": 0.592593
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 587,
+    "match_id": "J03WQQ",
+    "recall": 0.616597
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 270,
+    "match_id": "J03WQQ",
+    "recall": 0.566038
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 857,
+    "match_id": "J03WQQ",
+    "recall": 0.59972
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 779,
+    "match_id": "J03WQQ",
+    "recall": 0.842162
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 17,
+    "match_id": "J03WQQ",
+    "recall": 0.62963
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 796,
+    "match_id": "J03WQQ",
+    "recall": 0.836134
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 350,
+    "match_id": "J03WQQ",
+    "recall": 0.733753
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1146,
+    "match_id": "J03WQQ",
+    "recall": 0.801959
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 551,
+    "match_id": "J03WR9",
+    "recall": 0.610865
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 10,
+    "match_id": "J03WR9",
+    "recall": 0.37037
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 561,
+    "match_id": "J03WR9",
+    "recall": 0.603875
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 180,
+    "match_id": "J03WR9",
+    "recall": 0.527859
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 741,
+    "match_id": "J03WR9",
+    "recall": 0.583465
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 768,
+    "match_id": "J03WR9",
+    "recall": 0.851441
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 15,
+    "match_id": "J03WR9",
+    "recall": 0.555556
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 783,
+    "match_id": "J03WR9",
+    "recall": 0.842842
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 244,
+    "match_id": "J03WR9",
+    "recall": 0.715543
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1027,
+    "match_id": "J03WR9",
+    "recall": 0.808661
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 3888,
+    "match_id": "ALL",
+    "recall": 0.641584
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 78,
+    "match_id": "ALL",
+    "recall": 0.45614
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 3966,
+    "match_id": "ALL",
+    "recall": 0.636495
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1656,
+    "match_id": "ALL",
+    "recall": 0.537139
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 5622,
+    "match_id": "ALL",
+    "recall": 0.603607
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5239,
+    "match_id": "ALL",
+    "recall": 0.864521
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 103,
+    "match_id": "ALL",
+    "recall": 0.602339
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5342,
+    "match_id": "ALL",
+    "recall": 0.857326
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2226,
+    "match_id": "ALL",
+    "recall": 0.722024
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 7568,
+    "match_id": "ALL",
+    "recall": 0.81254
+   }
+  ],
+  "aligned": [
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 588,
+    "match_id": "J03WPY",
+    "recall": 0.659933
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 9,
+    "match_id": "J03WPY",
+    "recall": 0.346154
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 597,
+    "match_id": "J03WPY",
+    "recall": 0.651036
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 220,
+    "match_id": "J03WPY",
+    "recall": 0.495495
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 817,
+    "match_id": "J03WPY",
+    "recall": 0.600294
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 769,
+    "match_id": "J03WPY",
+    "recall": 0.863075
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 12,
+    "match_id": "J03WPY",
+    "recall": 0.461538
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 781,
+    "match_id": "J03WPY",
+    "recall": 0.85169
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 314,
+    "match_id": "J03WPY",
+    "recall": 0.707207
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1095,
+    "match_id": "J03WPY",
+    "recall": 0.804555
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 734,
+    "match_id": "J03WMX",
+    "recall": 0.745935
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 11,
+    "match_id": "J03WMX",
+    "recall": 0.52381
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 745,
+    "match_id": "J03WMX",
+    "recall": 0.741294
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 287,
+    "match_id": "J03WMX",
+    "recall": 0.557282
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1032,
+    "match_id": "J03WMX",
+    "recall": 0.678947
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 892,
+    "match_id": "J03WMX",
+    "recall": 0.906504
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 11,
+    "match_id": "J03WMX",
+    "recall": 0.52381
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 903,
+    "match_id": "J03WMX",
+    "recall": 0.898507
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 387,
+    "match_id": "J03WMX",
+    "recall": 0.751456
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1290,
+    "match_id": "J03WMX",
+    "recall": 0.848684
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 488,
+    "match_id": "J03WN1",
+    "recall": 0.67033
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 12,
+    "match_id": "J03WN1",
+    "recall": 0.571429
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 500,
+    "match_id": "J03WN1",
+    "recall": 0.667557
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 252,
+    "match_id": "J03WN1",
+    "recall": 0.577982
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 752,
+    "match_id": "J03WN1",
+    "recall": 0.634599
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 632,
+    "match_id": "J03WN1",
+    "recall": 0.868132
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 16,
+    "match_id": "J03WN1",
+    "recall": 0.761905
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 648,
+    "match_id": "J03WN1",
+    "recall": 0.865154
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 344,
+    "match_id": "J03WN1",
+    "recall": 0.788991
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 992,
+    "match_id": "J03WN1",
+    "recall": 0.837131
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 487,
+    "match_id": "J03WOH",
+    "recall": 0.63827
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 16,
+    "match_id": "J03WOH",
+    "recall": 0.592593
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 503,
+    "match_id": "J03WOH",
+    "recall": 0.636709
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 229,
+    "match_id": "J03WOH",
+    "recall": 0.538824
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 732,
+    "match_id": "J03WOH",
+    "recall": 0.602469
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 650,
+    "match_id": "J03WOH",
+    "recall": 0.8519
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 22,
+    "match_id": "J03WOH",
+    "recall": 0.814815
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 672,
+    "match_id": "J03WOH",
+    "recall": 0.850633
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 308,
+    "match_id": "J03WOH",
+    "recall": 0.724706
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 980,
+    "match_id": "J03WOH",
+    "recall": 0.806584
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 579,
+    "match_id": "J03WOY",
+    "recall": 0.66782
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 7,
+    "match_id": "J03WOY",
+    "recall": 0.318182
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 586,
+    "match_id": "J03WOY",
+    "recall": 0.659168
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 226,
+    "match_id": "J03WOY",
+    "recall": 0.507865
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 812,
+    "match_id": "J03WOY",
+    "recall": 0.608696
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 774,
+    "match_id": "J03WOY",
+    "recall": 0.892734
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 13,
+    "match_id": "J03WOY",
+    "recall": 0.590909
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 787,
+    "match_id": "J03WOY",
+    "recall": 0.885264
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 306,
+    "match_id": "J03WOY",
+    "recall": 0.68764
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1093,
+    "match_id": "J03WOY",
+    "recall": 0.81934
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 610,
+    "match_id": "J03WQQ",
+    "recall": 0.659459
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 16,
+    "match_id": "J03WQQ",
+    "recall": 0.592593
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 626,
+    "match_id": "J03WQQ",
+    "recall": 0.657563
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 254,
+    "match_id": "J03WQQ",
+    "recall": 0.532495
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 880,
+    "match_id": "J03WQQ",
+    "recall": 0.615815
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 772,
+    "match_id": "J03WQQ",
+    "recall": 0.834595
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 19,
+    "match_id": "J03WQQ",
+    "recall": 0.703704
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 791,
+    "match_id": "J03WQQ",
+    "recall": 0.830882
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 346,
+    "match_id": "J03WQQ",
+    "recall": 0.725367
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1137,
+    "match_id": "J03WQQ",
+    "recall": 0.795661
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 573,
+    "match_id": "J03WR9",
+    "recall": 0.635255
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 8,
+    "match_id": "J03WR9",
+    "recall": 0.296296
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 581,
+    "match_id": "J03WR9",
+    "recall": 0.625404
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 172,
+    "match_id": "J03WR9",
+    "recall": 0.504399
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 753,
+    "match_id": "J03WR9",
+    "recall": 0.592913
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 784,
+    "match_id": "J03WR9",
+    "recall": 0.86918
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 15,
+    "match_id": "J03WR9",
+    "recall": 0.555556
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 799,
+    "match_id": "J03WR9",
+    "recall": 0.860065
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 235,
+    "match_id": "J03WR9",
+    "recall": 0.68915
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1034,
+    "match_id": "J03WR9",
+    "recall": 0.814173
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 4059,
+    "match_id": "ALL",
+    "recall": 0.669802
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 79,
+    "match_id": "ALL",
+    "recall": 0.461988
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 4138,
+    "match_id": "ALL",
+    "recall": 0.664099
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1640,
+    "match_id": "ALL",
+    "recall": 0.531949
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 5778,
+    "match_id": "ALL",
+    "recall": 0.620356
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5273,
+    "match_id": "ALL",
+    "recall": 0.870132
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 108,
+    "match_id": "ALL",
+    "recall": 0.631579
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5381,
+    "match_id": "ALL",
+    "recall": 0.863585
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2240,
+    "match_id": "ALL",
+    "recall": 0.726565
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 7621,
+    "match_id": "ALL",
+    "recall": 0.818231
+   }
+  ],
+  "diag_snapped": [
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 816,
+    "match_id": "J03WPY",
+    "recall": 0.915825
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 19,
+    "match_id": "J03WPY",
+    "recall": 0.730769
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 835,
+    "match_id": "J03WPY",
+    "recall": 0.910578
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 250,
+    "match_id": "J03WPY",
+    "recall": 0.563063
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1085,
+    "match_id": "J03WPY",
+    "recall": 0.797208
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 891,
+    "n_matched": 834,
+    "match_id": "J03WPY",
+    "recall": 0.936027
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 26,
+    "n_matched": 21,
+    "match_id": "J03WPY",
+    "recall": 0.807692
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 917,
+    "n_matched": 855,
+    "match_id": "J03WPY",
+    "recall": 0.932388
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 444,
+    "n_matched": 309,
+    "match_id": "J03WPY",
+    "recall": 0.695946
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1361,
+    "n_matched": 1164,
+    "match_id": "J03WPY",
+    "recall": 0.855253
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 919,
+    "match_id": "J03WMX",
+    "recall": 0.933943
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 14,
+    "match_id": "J03WMX",
+    "recall": 0.666667
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 933,
+    "match_id": "J03WMX",
+    "recall": 0.928358
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 309,
+    "match_id": "J03WMX",
+    "recall": 0.6
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1242,
+    "match_id": "J03WMX",
+    "recall": 0.817105
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 984,
+    "n_matched": 941,
+    "match_id": "J03WMX",
+    "recall": 0.956301
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 15,
+    "match_id": "J03WMX",
+    "recall": 0.714286
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 1005,
+    "n_matched": 956,
+    "match_id": "J03WMX",
+    "recall": 0.951244
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 515,
+    "n_matched": 385,
+    "match_id": "J03WMX",
+    "recall": 0.747573
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1520,
+    "n_matched": 1341,
+    "match_id": "J03WMX",
+    "recall": 0.882237
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 685,
+    "match_id": "J03WN1",
+    "recall": 0.940934
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 17,
+    "match_id": "J03WN1",
+    "recall": 0.809524
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 702,
+    "match_id": "J03WN1",
+    "recall": 0.93725
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 286,
+    "match_id": "J03WN1",
+    "recall": 0.655963
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 988,
+    "match_id": "J03WN1",
+    "recall": 0.833755
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 728,
+    "n_matched": 701,
+    "match_id": "J03WN1",
+    "recall": 0.962912
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 21,
+    "n_matched": 18,
+    "match_id": "J03WN1",
+    "recall": 0.857143
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 749,
+    "n_matched": 719,
+    "match_id": "J03WN1",
+    "recall": 0.959947
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 436,
+    "n_matched": 340,
+    "match_id": "J03WN1",
+    "recall": 0.779817
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1185,
+    "n_matched": 1059,
+    "match_id": "J03WN1",
+    "recall": 0.893671
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 705,
+    "match_id": "J03WOH",
+    "recall": 0.923984
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 22,
+    "match_id": "J03WOH",
+    "recall": 0.814815
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 727,
+    "match_id": "J03WOH",
+    "recall": 0.920253
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 235,
+    "match_id": "J03WOH",
+    "recall": 0.552941
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 962,
+    "match_id": "J03WOH",
+    "recall": 0.79177
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 763,
+    "n_matched": 724,
+    "match_id": "J03WOH",
+    "recall": 0.948886
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 22,
+    "match_id": "J03WOH",
+    "recall": 0.814815
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 790,
+    "n_matched": 746,
+    "match_id": "J03WOH",
+    "recall": 0.944304
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 425,
+    "n_matched": 290,
+    "match_id": "J03WOH",
+    "recall": 0.682353
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1215,
+    "n_matched": 1036,
+    "match_id": "J03WOH",
+    "recall": 0.852675
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 809,
+    "match_id": "J03WOY",
+    "recall": 0.933103
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 19,
+    "match_id": "J03WOY",
+    "recall": 0.863636
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 828,
+    "match_id": "J03WOY",
+    "recall": 0.931384
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 253,
+    "match_id": "J03WOY",
+    "recall": 0.568539
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1081,
+    "match_id": "J03WOY",
+    "recall": 0.810345
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 867,
+    "n_matched": 836,
+    "match_id": "J03WOY",
+    "recall": 0.964245
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 22,
+    "n_matched": 19,
+    "match_id": "J03WOY",
+    "recall": 0.863636
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 889,
+    "n_matched": 855,
+    "match_id": "J03WOY",
+    "recall": 0.961755
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 445,
+    "n_matched": 302,
+    "match_id": "J03WOY",
+    "recall": 0.678652
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1334,
+    "n_matched": 1157,
+    "match_id": "J03WOY",
+    "recall": 0.867316
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 851,
+    "match_id": "J03WQQ",
+    "recall": 0.92
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 22,
+    "match_id": "J03WQQ",
+    "recall": 0.814815
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 873,
+    "match_id": "J03WQQ",
+    "recall": 0.917017
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 277,
+    "match_id": "J03WQQ",
+    "recall": 0.580713
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1150,
+    "match_id": "J03WQQ",
+    "recall": 0.804759
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 925,
+    "n_matched": 864,
+    "match_id": "J03WQQ",
+    "recall": 0.934054
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 22,
+    "match_id": "J03WQQ",
+    "recall": 0.814815
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 952,
+    "n_matched": 886,
+    "match_id": "J03WQQ",
+    "recall": 0.930672
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 477,
+    "n_matched": 344,
+    "match_id": "J03WQQ",
+    "recall": 0.721174
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1429,
+    "n_matched": 1230,
+    "match_id": "J03WQQ",
+    "recall": 0.860742
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 835,
+    "match_id": "J03WR9",
+    "recall": 0.925721
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 18,
+    "match_id": "J03WR9",
+    "recall": 0.666667
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 853,
+    "match_id": "J03WR9",
+    "recall": 0.918192
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 195,
+    "match_id": "J03WR9",
+    "recall": 0.571848
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1048,
+    "match_id": "J03WR9",
+    "recall": 0.825197
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 902,
+    "n_matched": 858,
+    "match_id": "J03WR9",
+    "recall": 0.95122
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 27,
+    "n_matched": 19,
+    "match_id": "J03WR9",
+    "recall": 0.703704
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 929,
+    "n_matched": 877,
+    "match_id": "J03WR9",
+    "recall": 0.944026
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 341,
+    "n_matched": 240,
+    "match_id": "J03WR9",
+    "recall": 0.703812
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 1270,
+    "n_matched": 1117,
+    "match_id": "J03WR9",
+    "recall": 0.879528
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5620,
+    "match_id": "ALL",
+    "recall": 0.927393
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 131,
+    "match_id": "ALL",
+    "recall": 0.766082
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5751,
+    "match_id": "ALL",
+    "recall": 0.922966
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 1805,
+    "match_id": "ALL",
+    "recall": 0.585469
+   },
+   {
+    "tolerance_s": 0.5,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 7556,
+    "match_id": "ALL",
+    "recall": 0.811252
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass",
+    "n_events": 6060,
+    "n_matched": 5758,
+    "match_id": "ALL",
+    "recall": 0.950165
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "shot",
+    "n_events": 171,
+    "n_matched": 136,
+    "match_id": "ALL",
+    "recall": 0.795322
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "pass+shot",
+    "n_events": 6231,
+    "n_matched": 5894,
+    "match_id": "ALL",
+    "recall": 0.945916
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "other",
+    "n_events": 3083,
+    "n_matched": 2210,
+    "match_id": "ALL",
+    "recall": 0.716834
+   },
+   {
+    "tolerance_s": 1.0,
+    "label_name": "all",
+    "n_events": 9314,
+    "n_matched": 8104,
+    "match_id": "ALL",
+    "recall": 0.870088
+   }
+  ]
+ },
+ "sweep": [
+  {
+   "setting": "chosen (default)",
+   "config": {},
+   "candidates_per_match_mean": 2323.0,
+   "candidates_per_match_max": 2906,
+   "recall_pass_shot_0.5": 0.678382,
+   "recall_pass_shot_1.0": 0.888461,
+   "kick_recall_0.12": 0.967641,
+   "kick_recall_0.25": 0.993215
+  },
+  {
+   "setting": "accel >= 15",
+   "config": {
+    "accel_threshold": 15.0
+   },
+   "candidates_per_match_mean": 2058.571429,
+   "candidates_per_match_max": 2623,
+   "recall_pass_shot_0.5": 0.635532,
+   "recall_pass_shot_1.0": 0.870807,
+   "kick_recall_0.12": 0.965205,
+   "kick_recall_0.25": 0.990605
+  },
+  {
+   "setting": "accel >= 25",
+   "config": {
+    "accel_threshold": 25.0
+   },
+   "candidates_per_match_mean": 1729.571429,
+   "candidates_per_match_max": 2250,
+   "recall_pass_shot_0.5": 0.568448,
+   "recall_pass_shot_1.0": 0.820735,
+   "kick_recall_0.12": 0.955811,
+   "kick_recall_0.25": 0.980863
+  },
+  {
+   "setting": "accel >= 10, player <= 3 m",
+   "config": {
+    "max_player_dist_m": 3.0
+   },
+   "candidates_per_match_mean": 2421.571429,
+   "candidates_per_match_max": 3042,
+   "recall_pass_shot_0.5": 0.690579,
+   "recall_pass_shot_1.0": 0.894399,
+   "kick_recall_0.12": 0.967467,
+   "kick_recall_0.25": 0.992867
+  },
+  {
+   "setting": "accel >= 7, dir >= 20 deg, player <= 3 m",
+   "config": {
+    "accel_threshold": 7.0,
+    "direction_change_deg": 20.0,
+    "min_speed": 1.5,
+    "max_player_dist_m": 3.0
+   },
+   "candidates_per_match_mean": 2822.285714,
+   "candidates_per_match_max": 3498,
+   "recall_pass_shot_0.5": 0.72701,
+   "recall_pass_shot_1.0": 0.908843,
+   "kick_recall_0.12": 0.969555,
+   "kick_recall_0.25": 0.995129
+  },
+  {
+   "setting": "no ball-in-play filter",
+   "config": {
+    "alive_margin_s": 10000.0
+   },
+   "candidates_per_match_mean": 2323.0,
+   "candidates_per_match_max": 2906,
+   "recall_pass_shot_0.5": 0.678382,
+   "recall_pass_shot_1.0": 0.888461,
+   "kick_recall_0.12": 0.967641,
+   "kick_recall_0.25": 0.993215
+  },
+  {
+   "setting": "merge within 0.2 s",
+   "config": {
+    "merge_within_s": 0.2
+   },
+   "candidates_per_match_mean": 2652.142857,
+   "candidates_per_match_max": 3596,
+   "recall_pass_shot_0.5": 0.691542,
+   "recall_pass_shot_1.0": 0.892152,
+   "kick_recall_0.12": 0.970077,
+   "kick_recall_0.25": 0.994085
+  }
+ ],
+ "misses_summary": {
+  "n": 2004,
+  "by_class": {
+   "pass": 1916,
+   "shot": 88
+  },
+  "by_set_piece": {
+   "open play": 1590,
+   "THROW_IN": 169,
+   "FREE_KICK": 97,
+   "GOAL_KICK": 67,
+   "CORNER_KICK": 51,
+   "KICK_OFF": 30
+  },
+  "kick_found_within_3s": 1750,
+  "kick_found_and_candidate_at_kick": 1727,
+  "kick_found_no_candidate_at_kick": 23,
+  "no_kick_by_event_player_within_3s": 254,
+  "kick_offset_abs_median_s": 1.0645,
+  "headers_or_aerial_at_kick": 229,
+  "nearest_candidate_s_quantiles": {
+   "0.25": 0.636,
+   "0.5": 0.822,
+   "0.75": 1.158,
+   "0.9": 1.8114
+  }
+ },
+ "recall_by_restart_type": [
+  {
+   "set_piece_type": "CORNER_KICK",
+   "n_events": 57,
+   "recall_0.5": 0.105263,
+   "recall_1.0": 0.210526,
+   "share_with_restart_within_-3..+5s": 1.0,
+   "restart_lag_median_s": 1.533,
+   "share_candidate_at_restart": 0.631579
+  },
+  {
+   "set_piece_type": "FREE_KICK",
+   "n_events": 172,
+   "recall_0.5": 0.436047,
+   "recall_1.0": 0.69186,
+   "share_with_restart_within_-3..+5s": 0.912791,
+   "restart_lag_median_s": 0.286,
+   "share_candidate_at_restart": 0.993631
+  },
+  {
+   "set_piece_type": "GOAL_KICK",
+   "n_events": 119,
+   "recall_0.5": 0.436975,
+   "recall_1.0": 0.647059,
+   "share_with_restart_within_-3..+5s": 0.94958,
+   "restart_lag_median_s": 0.254,
+   "share_candidate_at_restart": 0.920354
+  },
+  {
+   "set_piece_type": "KICK_OFF",
+   "n_events": 32,
+   "recall_0.5": 0.0625,
+   "recall_1.0": 0.125,
+   "share_with_restart_within_-3..+5s": 0.625,
+   "restart_lag_median_s": 1.655,
+   "share_candidate_at_restart": 0.85
+  },
+  {
+   "set_piece_type": "PENALTY",
+   "n_events": 3,
+   "recall_0.5": 1.0,
+   "recall_1.0": 1.0,
+   "share_with_restart_within_-3..+5s": 1.0,
+   "restart_lag_median_s": -0.29,
+   "share_candidate_at_restart": 1.0
+  },
+  {
+   "set_piece_type": "THROW_IN",
+   "n_events": 305,
+   "recall_0.5": 0.445902,
+   "recall_1.0": 0.659016,
+   "share_with_restart_within_-3..+5s": 0.970492,
+   "restart_lag_median_s": 0.458,
+   "share_candidate_at_restart": 0.912162
+  },
+  {
+   "set_piece_type": "open play",
+   "n_events": 5543,
+   "recall_0.5": 0.713152,
+   "recall_1.0": 0.923688,
+   "share_with_restart_within_-3..+5s": 0.06621,
+   "restart_lag_median_s": -1.755,
+   "share_candidate_at_restart": 0.926431
+  }
+ ],
+ "per_match": [
+  {
+   "match_id": "J03WPY",
+   "n_frames": 146211,
+   "n_candidates": 2340,
+   "candidates_per_label": {
+    "no_event": 1523,
+    "pass": 588,
+    "other": 220,
+    "shot": 9
+   },
+   "events_per_type": {
+    "pass": 891,
+    "OtherBallAction": 252,
+    "TacklingGame": 208,
+    "ball_out": 70,
+    "Delete": 60,
+    "shot": 26,
+    "foul_committed": 18,
+    "recovery": 12,
+    "card": 9,
+    "substitution": 9,
+    "RefereeBall": 4,
+    "SpectacularPlay": 2,
+    "FairPlay": 2,
+    "Offside": 2,
+    "PenaltyNotAwarded": 2,
+    "Nutmeg": 2,
+    "BallDeflection": 1,
+    "Run": 1,
+    "PossessionLossBeforeGoal": 1
+   },
+   "n_scoring_events_before_merge_and_range_check": 1392,
+   "n_scoring_events_outside_frame_range": 0,
+   "n_scoring_events_merged_into_cotimed": 31,
+   "n_scoring_events": 1361,
+   "events_per_class": {
+    "pass": 891,
+    "other": 444,
+    "shot": 26
+   },
+   "offsets_s": {
+    "1": -0.08,
+    "2": -0.88
+   },
+   "offsets_time_only_s": {
+    "1": -0.08,
+    "2": 0.36
+   },
+   "offset_per_match_s": -0.48,
+   "offset_profile": [
+    {
+     "period_id": 1,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 107,
+     "best_offset_s": -1.04,
+     "n_hits": 46
+    },
+    {
+     "period_id": 1,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 119,
+     "best_offset_s": -0.36,
+     "n_hits": 65
+    },
+    {
+     "period_id": 1,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 117,
+     "best_offset_s": -0.28,
+     "n_hits": 67
+    },
+    {
+     "period_id": 1,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 112,
+     "best_offset_s": 0.04,
+     "n_hits": 66
+    },
+    {
+     "period_id": 1,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 69,
+     "best_offset_s": -0.08,
+     "n_hits": 40
+    },
+    {
+     "period_id": 2,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 58,
+     "best_offset_s": 0.12,
+     "n_hits": 23
+    },
+    {
+     "period_id": 2,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 82,
+     "best_offset_s": -0.36,
+     "n_hits": 42
+    },
+    {
+     "period_id": 2,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 59,
+     "best_offset_s": -1.84,
+     "n_hits": 27
+    },
+    {
+     "period_id": 2,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 63,
+     "best_offset_s": -1.08,
+     "n_hits": 36
+    },
+    {
+     "period_id": 2,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 94,
+     "best_offset_s": -0.88,
+     "n_hits": 44
+    },
+    {
+     "period_id": 2,
+     "chunk": 5,
+     "t_start": 3000.0,
+     "n_events": 11,
+     "best_offset_s": 0.4,
+     "n_hits": 6
+    }
+   ],
+   "local_offset_range_s": {
+    "1": [
+     -0.84,
+     0.16
+    ],
+    "2": [
+     -1.84,
+     -0.28
+    ]
+   },
+   "snap_share_pass_shot": 0.89422,
+   "snap_dt_median_s": 0.1025,
+   "features_added": true,
+   "seconds_candidates": 0.21,
+   "seconds_total": 1.95
+  },
+  {
+   "match_id": "J03WMX",
+   "n_frames": 145967,
+   "n_candidates": 2906,
+   "candidates_per_label": {
+    "no_event": 1874,
+    "pass": 734,
+    "other": 287,
+    "shot": 11
+   },
+   "events_per_type": {
+    "pass": 984,
+    "OtherBallAction": 287,
+    "TacklingGame": 229,
+    "Delete": 108,
+    "ball_out": 76,
+    "recovery": 29,
+    "shot": 21,
+    "foul_committed": 19,
+    "substitution": 10,
+    "PlayerNotSentOff": 3,
+    "card": 3,
+    "VideoAssistantAction": 3,
+    "Run": 3,
+    "RefereeBall": 2,
+    "Offside": 2,
+    "ChanceWithoutShot": 2,
+    "PenaltyNotAwarded": 2,
+    "BallDeflection": 1,
+    "GoalDisallowed": 1,
+    "OtherPlayerAction": 1,
+    "SpectacularPlay": 1,
+    "PossessionLossBeforeGoal": 1,
+    "SitterPrevented": 1
+   },
+   "n_scoring_events_before_merge_and_range_check": 1551,
+   "n_scoring_events_outside_frame_range": 0,
+   "n_scoring_events_merged_into_cotimed": 31,
+   "n_scoring_events": 1520,
+   "events_per_class": {
+    "pass": 984,
+    "other": 515,
+    "shot": 21
+   },
+   "offsets_s": {
+    "1": -0.6,
+    "2": -0.28
+   },
+   "offsets_time_only_s": {
+    "1": -0.6,
+    "2": -0.04
+   },
+   "offset_per_match_s": -0.64,
+   "offset_profile": [
+    {
+     "period_id": 1,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 144,
+     "best_offset_s": -0.68,
+     "n_hits": 101
+    },
+    {
+     "period_id": 1,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 132,
+     "best_offset_s": -0.56,
+     "n_hits": 68
+    },
+    {
+     "period_id": 1,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 95,
+     "best_offset_s": -0.68,
+     "n_hits": 58
+    },
+    {
+     "period_id": 1,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 127,
+     "best_offset_s": -0.6,
+     "n_hits": 74
+    },
+    {
+     "period_id": 1,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 60,
+     "best_offset_s": -1.8,
+     "n_hits": 28
+    },
+    {
+     "period_id": 2,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 118,
+     "best_offset_s": -0.68,
+     "n_hits": 68
+    },
+    {
+     "period_id": 2,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 93,
+     "best_offset_s": -0.24,
+     "n_hits": 53
+    },
+    {
+     "period_id": 2,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 76,
+     "best_offset_s": -0.4,
+     "n_hits": 39
+    },
+    {
+     "period_id": 2,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 69,
+     "best_offset_s": -0.28,
+     "n_hits": 36
+    },
+    {
+     "period_id": 2,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 69,
+     "best_offset_s": -0.12,
+     "n_hits": 34
+    },
+    {
+     "period_id": 2,
+     "chunk": 5,
+     "t_start": 3000.0,
+     "n_events": 1,
+     "best_offset_s": 0.0,
+     "n_hits": 0
+    }
+   ],
+   "local_offset_range_s": {
+    "1": [
+     -1.8,
+     -0.6
+    ],
+    "2": [
+     -1.12,
+     -0.24
+    ]
+   },
+   "snap_share_pass_shot": 0.922388,
+   "snap_dt_median_s": 0.033,
+   "features_added": true,
+   "seconds_candidates": 0.11,
+   "seconds_total": 1.81
+  },
+  {
+   "match_id": "J03WN1",
+   "n_frames": 141561,
+   "n_candidates": 2123,
+   "candidates_per_label": {
+    "no_event": 1371,
+    "pass": 488,
+    "other": 252,
+    "shot": 12
+   },
+   "events_per_type": {
+    "pass": 728,
+    "OtherBallAction": 247,
+    "TacklingGame": 193,
+    "Delete": 83,
+    "ball_out": 68,
+    "foul_committed": 24,
+    "recovery": 23,
+    "shot": 21,
+    "card": 11,
+    "substitution": 7,
+    "PenaltyNotAwarded": 4,
+    "ChanceWithoutShot": 4,
+    "Offside": 3,
+    "RefereeBall": 3,
+    "PlayerNotSentOff": 2,
+    "SpectacularPlay": 2,
+    "CautionTeamofficial": 2,
+    "VideoAssistantAction": 1,
+    "FaultExecution": 1,
+    "BallDeflection": 1,
+    "PossessionLossBeforeGoal": 1
+   },
+   "n_scoring_events_before_merge_and_range_check": 1213,
+   "n_scoring_events_outside_frame_range": 0,
+   "n_scoring_events_merged_into_cotimed": 28,
+   "n_scoring_events": 1185,
+   "events_per_class": {
+    "pass": 728,
+    "other": 436,
+    "shot": 21
+   },
+   "offsets_s": {
+    "1": 0.24,
+    "2": 0.04
+   },
+   "offsets_time_only_s": {
+    "1": 1.48,
+    "2": 0.76
+   },
+   "offset_per_match_s": 0.24,
+   "offset_profile": [
+    {
+     "period_id": 1,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 74,
+     "best_offset_s": 0.32,
+     "n_hits": 36
+    },
+    {
+     "period_id": 1,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 94,
+     "best_offset_s": 0.2,
+     "n_hits": 59
+    },
+    {
+     "period_id": 1,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 91,
+     "best_offset_s": 0.28,
+     "n_hits": 51
+    },
+    {
+     "period_id": 1,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 97,
+     "best_offset_s": 0.8,
+     "n_hits": 61
+    },
+    {
+     "period_id": 1,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 72,
+     "best_offset_s": 0.56,
+     "n_hits": 45
+    },
+    {
+     "period_id": 2,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 75,
+     "best_offset_s": 0.04,
+     "n_hits": 52
+    },
+    {
+     "period_id": 2,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 57,
+     "best_offset_s": 0.12,
+     "n_hits": 32
+    },
+    {
+     "period_id": 2,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 62,
+     "best_offset_s": 0.2,
+     "n_hits": 37
+    },
+    {
+     "period_id": 2,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 76,
+     "best_offset_s": 0.08,
+     "n_hits": 41
+    },
+    {
+     "period_id": 2,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 30,
+     "best_offset_s": -0.08,
+     "n_hits": 17
+    }
+   ],
+   "local_offset_range_s": {
+    "1": [
+     -0.24,
+     0.96
+    ],
+    "2": [
+     -0.6,
+     0.72
+    ]
+   },
+   "snap_share_pass_shot": 0.943925,
+   "snap_dt_median_s": 0.592,
+   "features_added": true,
+   "seconds_candidates": 0.09,
+   "seconds_total": 1.38
+  },
+  {
+   "match_id": "J03WOH",
+   "n_frames": 137214,
+   "n_candidates": 1981,
+   "candidates_per_label": {
+    "no_event": 1249,
+    "pass": 487,
+    "other": 229,
+    "shot": 16
+   },
+   "events_per_type": {
+    "pass": 764,
+    "OtherBallAction": 228,
+    "TacklingGame": 198,
+    "ball_out": 59,
+    "Delete": 52,
+    "recovery": 48,
+    "foul_committed": 31,
+    "shot": 27,
+    "substitution": 10,
+    "card": 5,
+    "Nutmeg": 4,
+    "PenaltyNotAwarded": 3,
+    "Offside": 3,
+    "PossessionLossBeforeGoal": 3,
+    "VideoAssistantAction": 2,
+    "Run": 2,
+    "RefereeBall": 2,
+    "ChanceWithoutShot": 2,
+    "SitterPrevented": 1,
+    "OtherPlayerAction": 1,
+    "SpectacularPlay": 1
+   },
+   "n_scoring_events_before_merge_and_range_check": 1269,
+   "n_scoring_events_outside_frame_range": 0,
+   "n_scoring_events_merged_into_cotimed": 54,
+   "n_scoring_events": 1215,
+   "events_per_class": {
+    "pass": 763,
+    "other": 425,
+    "shot": 27
+   },
+   "offsets_s": {
+    "1": -0.4,
+    "2": 1.2
+   },
+   "offsets_time_only_s": {
+    "1": 0.76,
+    "2": 1.72
+   },
+   "offset_per_match_s": 0.08,
+   "offset_profile": [
+    {
+     "period_id": 1,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 55,
+     "best_offset_s": -0.28,
+     "n_hits": 21
+    },
+    {
+     "period_id": 1,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 106,
+     "best_offset_s": 0.0,
+     "n_hits": 55
+    },
+    {
+     "period_id": 1,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 89,
+     "best_offset_s": -0.44,
+     "n_hits": 36
+    },
+    {
+     "period_id": 1,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 86,
+     "best_offset_s": -0.32,
+     "n_hits": 45
+    },
+    {
+     "period_id": 1,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 56,
+     "best_offset_s": -0.4,
+     "n_hits": 34
+    },
+    {
+     "period_id": 2,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 118,
+     "best_offset_s": 0.84,
+     "n_hits": 55
+    },
+    {
+     "period_id": 2,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 65,
+     "best_offset_s": 1.36,
+     "n_hits": 37
+    },
+    {
+     "period_id": 2,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 87,
+     "best_offset_s": 1.88,
+     "n_hits": 42
+    },
+    {
+     "period_id": 2,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 63,
+     "best_offset_s": 1.0,
+     "n_hits": 29
+    },
+    {
+     "period_id": 2,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 39,
+     "best_offset_s": 1.24,
+     "n_hits": 21
+    }
+   ],
+   "local_offset_range_s": {
+    "1": [
+     -0.64,
+     -0.08
+    ],
+    "2": [
+     0.84,
+     1.84
+    ]
+   },
+   "snap_share_pass_shot": 0.920253,
+   "snap_dt_median_s": 0.588,
+   "features_added": true,
+   "seconds_candidates": 0.1,
+   "seconds_total": 1.55
+  },
+  {
+   "match_id": "J03WOY",
+   "n_frames": 142536,
+   "n_candidates": 2147,
+   "candidates_per_label": {
+    "no_event": 1335,
+    "pass": 579,
+    "other": 226,
+    "shot": 7
+   },
+   "events_per_type": {
+    "pass": 867,
+    "OtherBallAction": 248,
+    "TacklingGame": 195,
+    "ball_out": 75,
+    "Delete": 75,
+    "foul_committed": 24,
+    "recovery": 24,
+    "shot": 22,
+    "substitution": 10,
+    "PenaltyNotAwarded": 4,
+    "Nutmeg": 4,
+    "Offside": 3,
+    "SpectacularPlay": 3,
+    "PossessionLossBeforeGoal": 2,
+    "card": 2,
+    "RefereeBall": 2,
+    "PlayerNotSentOff": 1,
+    "Run": 1
+   },
+   "n_scoring_events_before_merge_and_range_check": 1360,
+   "n_scoring_events_outside_frame_range": 0,
+   "n_scoring_events_merged_into_cotimed": 26,
+   "n_scoring_events": 1334,
+   "events_per_class": {
+    "pass": 867,
+    "other": 445,
+    "shot": 22
+   },
+   "offsets_s": {
+    "1": 0.76,
+    "2": -0.08
+   },
+   "offsets_time_only_s": {
+    "1": 0.96,
+    "2": 1.24
+   },
+   "offset_per_match_s": 0.64,
+   "offset_profile": [
+    {
+     "period_id": 1,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 134,
+     "best_offset_s": 0.76,
+     "n_hits": 78
+    },
+    {
+     "period_id": 1,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 78,
+     "best_offset_s": 0.36,
+     "n_hits": 39
+    },
+    {
+     "period_id": 1,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 112,
+     "best_offset_s": 0.08,
+     "n_hits": 58
+    },
+    {
+     "period_id": 1,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 61,
+     "best_offset_s": 1.0,
+     "n_hits": 33
+    },
+    {
+     "period_id": 1,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 39,
+     "best_offset_s": 0.76,
+     "n_hits": 22
+    },
+    {
+     "period_id": 2,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 99,
+     "best_offset_s": 0.16,
+     "n_hits": 51
+    },
+    {
+     "period_id": 2,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 101,
+     "best_offset_s": 0.36,
+     "n_hits": 61
+    },
+    {
+     "period_id": 2,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 88,
+     "best_offset_s": 0.36,
+     "n_hits": 48
+    },
+    {
+     "period_id": 2,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 62,
+     "best_offset_s": -0.64,
+     "n_hits": 31
+    },
+    {
+     "period_id": 2,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 93,
+     "best_offset_s": -0.08,
+     "n_hits": 55
+    }
+   ],
+   "local_offset_range_s": {
+    "1": [
+     0.08,
+     1.16
+    ],
+    "2": [
+     -0.64,
+     0.64
+    ]
+   },
+   "snap_share_pass_shot": 0.942632,
+   "snap_dt_median_s": 0.4835,
+   "features_added": true,
+   "seconds_candidates": 0.13,
+   "seconds_total": 1.57
+  },
+  {
+   "match_id": "J03WQQ",
+   "n_frames": 142345,
+   "n_candidates": 2426,
+   "candidates_per_label": {
+    "no_event": 1546,
+    "pass": 610,
+    "other": 254,
+    "shot": 16
+   },
+   "events_per_type": {
+    "pass": 925,
+    "OtherBallAction": 264,
+    "TacklingGame": 216,
+    "Delete": 80,
+    "ball_out": 74,
+    "recovery": 28,
+    "shot": 27,
+    "foul_committed": 19,
+    "substitution": 9,
+    "Nutmeg": 4,
+    "card": 4,
+    "FairPlay": 2,
+    "ChanceWithoutShot": 1,
+    "RefereeBall": 1,
+    "SpectacularPlay": 1,
+    "Offside": 1,
+    "PenaltyNotAwarded": 1,
+    "VideoAssistantAction": 1
+   },
+   "n_scoring_events_before_merge_and_range_check": 1464,
+   "n_scoring_events_outside_frame_range": 0,
+   "n_scoring_events_merged_into_cotimed": 35,
+   "n_scoring_events": 1429,
+   "events_per_class": {
+    "pass": 925,
+    "other": 477,
+    "shot": 27
+   },
+   "offsets_s": {
+    "1": 0.44,
+    "2": -0.4
+   },
+   "offsets_time_only_s": {
+    "1": 1.72,
+    "2": 0.96
+   },
+   "offset_per_match_s": 0.4,
+   "offset_profile": [
+    {
+     "period_id": 1,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 133,
+     "best_offset_s": 0.44,
+     "n_hits": 69
+    },
+    {
+     "period_id": 1,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 111,
+     "best_offset_s": 0.44,
+     "n_hits": 64
+    },
+    {
+     "period_id": 1,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 126,
+     "best_offset_s": -0.16,
+     "n_hits": 72
+    },
+    {
+     "period_id": 1,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 94,
+     "best_offset_s": 0.56,
+     "n_hits": 61
+    },
+    {
+     "period_id": 1,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 61,
+     "best_offset_s": 0.36,
+     "n_hits": 35
+    },
+    {
+     "period_id": 2,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 125,
+     "best_offset_s": -0.4,
+     "n_hits": 76
+    },
+    {
+     "period_id": 2,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 53,
+     "best_offset_s": 0.24,
+     "n_hits": 30
+    },
+    {
+     "period_id": 2,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 62,
+     "best_offset_s": -0.4,
+     "n_hits": 24
+    },
+    {
+     "period_id": 2,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 110,
+     "best_offset_s": -0.44,
+     "n_hits": 59
+    },
+    {
+     "period_id": 2,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 50,
+     "best_offset_s": 0.32,
+     "n_hits": 27
+    }
+   ],
+   "local_offset_range_s": {
+    "1": [
+     -0.56,
+     1.16
+    ],
+    "2": [
+     -1.2,
+     1.0
+    ]
+   },
+   "snap_share_pass_shot": 0.922269,
+   "snap_dt_median_s": 0.6935,
+   "features_added": true,
+   "seconds_candidates": 0.13,
+   "seconds_total": 1.36
+  },
+  {
+   "match_id": "J03WR9",
+   "n_frames": 146810,
+   "n_candidates": 2338,
+   "candidates_per_label": {
+    "no_event": 1585,
+    "pass": 573,
+    "other": 172,
+    "shot": 8
+   },
+   "events_per_type": {
+    "pass": 903,
+    "TacklingGame": 173,
+    "OtherBallAction": 173,
+    "Delete": 78,
+    "ball_out": 59,
+    "recovery": 42,
+    "shot": 27,
+    "foul_committed": 25,
+    "substitution": 9,
+    "card": 3,
+    "FairPlay": 3,
+    "PenaltyNotAwarded": 2,
+    "VideoAssistantAction": 2,
+    "Offside": 2,
+    "SpectacularPlay": 2,
+    "Nutmeg": 2,
+    "Run": 1,
+    "BallDeflection": 1,
+    "RefereeBall": 1
+   },
+   "n_scoring_events_before_merge_and_range_check": 1321,
+   "n_scoring_events_outside_frame_range": 0,
+   "n_scoring_events_merged_into_cotimed": 51,
+   "n_scoring_events": 1270,
+   "events_per_class": {
+    "pass": 902,
+    "other": 341,
+    "shot": 27
+   },
+   "offsets_s": {
+    "1": 0.4,
+    "2": -0.24
+   },
+   "offsets_time_only_s": {
+    "1": 1.32,
+    "2": 0.08
+   },
+   "offset_per_match_s": 0.4,
+   "offset_profile": [
+    {
+     "period_id": 1,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 111,
+     "best_offset_s": 0.44,
+     "n_hits": 57
+    },
+    {
+     "period_id": 1,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 102,
+     "best_offset_s": 0.84,
+     "n_hits": 59
+    },
+    {
+     "period_id": 1,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 118,
+     "best_offset_s": 0.2,
+     "n_hits": 60
+    },
+    {
+     "period_id": 1,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 117,
+     "best_offset_s": -0.24,
+     "n_hits": 61
+    },
+    {
+     "period_id": 1,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 33,
+     "best_offset_s": 0.4,
+     "n_hits": 13
+    },
+    {
+     "period_id": 2,
+     "chunk": 0,
+     "t_start": 0.0,
+     "n_events": 86,
+     "best_offset_s": -0.44,
+     "n_hits": 34
+    },
+    {
+     "period_id": 2,
+     "chunk": 1,
+     "t_start": 600.0,
+     "n_events": 127,
+     "best_offset_s": -0.24,
+     "n_hits": 66
+    },
+    {
+     "period_id": 2,
+     "chunk": 2,
+     "t_start": 1200.0,
+     "n_events": 88,
+     "best_offset_s": 0.24,
+     "n_hits": 46
+    },
+    {
+     "period_id": 2,
+     "chunk": 3,
+     "t_start": 1800.0,
+     "n_events": 73,
+     "best_offset_s": -1.4,
+     "n_hits": 41
+    },
+    {
+     "period_id": 2,
+     "chunk": 4,
+     "t_start": 2400.0,
+     "n_events": 48,
+     "best_offset_s": 0.36,
+     "n_hits": 19
+    }
+   ],
+   "local_offset_range_s": {
+    "1": [
+     -0.44,
+     0.88
+    ],
+    "2": [
+     -2.0,
+     0.36
+    ]
+   },
+   "snap_share_pass_shot": 0.916039,
+   "snap_dt_median_s": 0.292,
+   "features_added": true,
+   "seconds_candidates": 0.11,
+   "seconds_total": 1.61
+  }
+ ]
+}
