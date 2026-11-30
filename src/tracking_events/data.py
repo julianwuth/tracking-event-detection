@@ -170,6 +170,43 @@ def nearest_frame_idx(
     return out
 
 
+def reassign_periods(
+    period_id: np.ndarray,
+    t: np.ndarray,
+    period_start: dict[int, float],
+    period_end: dict[int, float],
+    margin_s: float = 60.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Move events to the period that contains them on the wall clock.
+
+    ``period_start`` / ``period_end`` are period boundaries in seconds on one common clock;
+    ``t`` is relative to the start of ``period_id``. An event stays in its period when it lies
+    within ``[start - margin, end + margin]`` of it (or that period has no known end and t >=
+    -margin); otherwise it moves to the period that contains its absolute time, with ``t``
+    re-expressed relative to that period's start. Events that fit no period are left as they are.
+    """
+    period_id = np.asarray(period_id, dtype=np.int64).copy()
+    t = np.asarray(t, dtype=np.float64).copy()
+    for i in range(t.size):
+        p = int(period_id[i])
+        if p not in period_start:
+            continue
+        absolute = period_start[p] + t[i]
+
+        def inside(q: int, a: float = absolute) -> bool:
+            end = period_end.get(q, np.inf)
+            return period_start[q] - margin_s <= a <= end + margin_s
+
+        if inside(p):
+            continue
+        for q in sorted(period_start):
+            if inside(q):
+                period_id[i] = q
+                t[i] = absolute - period_start[q]
+                break
+    return period_id, t
+
+
 def count_frame_gaps(frame_id: np.ndarray, period_id: np.ndarray) -> tuple[int, int]:
     """(number of gaps, number of missing frames) in the provider frame ids within periods."""
     n_gaps = 0
@@ -491,7 +528,10 @@ def _jsonable(obj: Any) -> Any:
 def _enum_value(v: object) -> str | None:
     if v is None:
         return None
-    return str(getattr(v, "value", v))
+    val = getattr(v, "value", v)
+    if isinstance(val, tuple):  # e.g. kloppy PositionType: ("Goalkeeper", "GK", None)
+        val = val[0]
+    return str(val)
 
 
 def _extract_tracking(dataset: Any) -> tuple[RawTracking, dict[str, Any]]:
@@ -623,7 +663,29 @@ def _extract_events(dataset: Any, home_team_id: str) -> tuple[pd.DataFrame, dict
             }
         )
     df = pd.DataFrame(rows)
+
+    # kloppy assigns an event to the period of the last KickOff before it in the XML. Events
+    # entered late in the feed (e.g. period-1 recoveries listed after the second kick-off) then
+    # get a large negative t. Re-derive the period from the wall clock.
+    starts: dict[int, float] = {}
+    ends: dict[int, float] = {}
+    ref = dataset.metadata.periods[0].start_timestamp
+    for per in dataset.metadata.periods:
+        starts[int(per.id)] = (per.start_timestamp - ref).total_seconds()
+        if per.end_timestamp is not None:
+            ends[int(per.id)] = (per.end_timestamp - ref).total_seconds()
+    new_period, new_t = reassign_periods(
+        df["period_id"].to_numpy(dtype=np.int64), df["t"].to_numpy(dtype=np.float64), starts, ends
+    )
+    moved = new_period != df["period_id"].to_numpy()
+    df["period_id"] = new_period
+    df["t"] = new_t
+    info_moved = {
+        "n_events_period_reassigned": int(moved.sum()),
+        "events_period_reassigned": df.loc[moved, "event_id"].tolist(),
+    }
     info = {
+        **info_moved,
         "kloppy_event_orientation": _enum_value(dataset.metadata.orientation),
         "event_ball_state_counts": {
             str(k): int(v) for k, v in df["ball_state"].value_counts(dropna=False).items()

@@ -136,6 +136,25 @@ def test_count_frame_gaps() -> None:
     assert count_frame_gaps(fid, per) == (2, 3)
 
 
+def test_reassign_periods_uses_wall_clock() -> None:
+    starts = {1: 0.0, 2: 3720.0}
+    ends = {1: 2800.0, 2: 6800.0}
+    per = np.array([1, 2, 2, 2, 1])
+    t = np.array([10.0, 5.0, -3653.0, -30.0, 2830.0])
+    new_p, new_t = data.reassign_periods(per, t, starts, ends)
+    # a period-2 event at -3653 s is a period-1 event at 67 s; small offsets stay put
+    np.testing.assert_array_equal(new_p, [1, 2, 1, 2, 1])
+    np.testing.assert_allclose(new_t, [10.0, 5.0, 67.0, -30.0, 2830.0])
+
+
+def test_enum_value_handles_tuple_values() -> None:
+    class Pos:
+        value = ("Goalkeeper", "GK", None)
+
+    assert data._enum_value(Pos()) == "Goalkeeper"
+    assert data._enum_value(None) is None
+
+
 def test_period_signs_need_home_positions() -> None:
     with pytest.raises(ValueError):
         data._period_signs(np.array([1, 1]), np.array([np.nan, np.nan]))
@@ -335,6 +354,11 @@ def test_cached_match_contract(match_id: str) -> None:
     # events: sorted, nearest frame in the same period
     assert (ev["frame_idx"] >= 0).all()
     assert (fr["period_id"].to_numpy()[ev["frame_idx"].to_numpy()] == ev["period_id"]).all()
+    # after the wall-clock period fix no event lies far outside its period's frames
+    for p in np.unique(per):
+        tf = fr.loc[per == p, "t"]
+        te = ev.loc[ev["period_id"] == p, "t"]
+        assert te.min() >= tf.min() - 60 and te.max() <= tf.max() + 60
     order = ev.sort_values(["period_id", "t"], kind="stable").index
     assert list(order) == list(range(len(ev)))
     # coordinates within the pitch (with a margin for run-off areas)
