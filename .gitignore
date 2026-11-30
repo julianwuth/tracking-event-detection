@@ -1,0 +1,38 @@
+# Raw and cached data (downloaded by `make data`)
+data/
+
+# Model weights and caches: never commit
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+*.tabpfn_fit
+.cache/
+models/
+
+# Secrets
+.env
+.env.*
+*.token
+
+# Logs and scratch output
+logs/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
