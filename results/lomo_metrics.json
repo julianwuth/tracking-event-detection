@@ -750,11 +750,8 @@
   "lomo/rawclock/rules: no fold cached",
   "lomo/rawclock/xgboost: no fold cached",
   "lomo/rawclock/tabpfn: no fold cached",
-  "curve_rows/synced/rules: 50 of 50 points missing",
-  "curve_rows/synced/xgboost: 50 of 50 points missing",
-  "curve_rows/synced/tabpfn: 50 of 50 points missing",
-  "curve_matches/synced/rules: 60 of 60 points missing",
-  "curve_matches/synced/xgboost: 60 of 60 points missing",
-  "curve_matches/synced/tabpfn: 60 of 60 points missing"
+  "curve_matches/synced/rules: 18 of 18 points missing",
+  "curve_matches/synced/xgboost: 18 of 18 points missing",
+  "curve_matches/synced/tabpfn: 18 of 18 points missing"
  ]
 }

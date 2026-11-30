@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-30T16:08:24+00:00",
+ "generated_at": "2026-11-30T16:29:15+00:00",
  "smoke": false,
  "versions": {
   "python": "3.13.18",
@@ -402,7 +402,7 @@
   "error_examples_seed": 0
  },
  "learning_curve": {
-  "repeats": 10,
+  "repeats": 3,
   "row_sizes": [
    100,
    300,
@@ -443,6 +443,12 @@
    "total_seconds": 1475.0769,
    "last_run_seconds": 1475.0769,
    "last_finished": "2026-11-30T16:08:21+00:00"
+  },
+  "curve_rows": {
+   "runs": 1,
+   "total_seconds": 1246.8589,
+   "last_run_seconds": 1246.8589,
+   "last_finished": "2026-11-30T16:29:13+00:00"
   }
  },
  "missing": [
@@ -450,11 +456,8 @@
   "lomo/rawclock/rules: no fold cached",
   "lomo/rawclock/xgboost: no fold cached",
   "lomo/rawclock/tabpfn: no fold cached",
-  "curve_rows/synced/rules: 50 of 50 points missing",
-  "curve_rows/synced/xgboost: 50 of 50 points missing",
-  "curve_rows/synced/tabpfn: 50 of 50 points missing",
-  "curve_matches/synced/rules: 60 of 60 points missing",
-  "curve_matches/synced/xgboost: 60 of 60 points missing",
-  "curve_matches/synced/tabpfn: 60 of 60 points missing"
+  "curve_matches/synced/rules: 18 of 18 points missing",
+  "curve_matches/synced/xgboost: 18 of 18 points missing",
+  "curve_matches/synced/tabpfn: 18 of 18 points missing"
  ]
 }

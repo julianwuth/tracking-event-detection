@@ -28,6 +28,14 @@ Outputs (``figures/``, committed; every file is written deterministically, no ti
 ``confusion.png``
     Row-normalised LOMO confusion matrices (``synced``) with counts. Source:
     ``lomo_metrics.json`` ``variants.synced.models.<model>.candidate.confusion``.
+``paired_difference.png``
+    TabPFN minus XGBoost on identical splits, on a symmetric axis around zero:
+    (a) LOMO paired differences with bootstrap intervals, from ``lomo_metrics.json``
+    ``variants.synced.paired`` (``tabpfn_minus_xgboost``, ``tabpfn_full_minus_tabpfn``;
+    ``{candidate,end_to_end}_{macro,pass}_f1``: ``difference``, ``ci95``); (b, c)
+    learning-curve differences in macro F1 per training size, from
+    ``learning_curve.json`` ``variants.synced.paired_tabpfn_minus_xgboost``
+    (``diff_mean``, ``diff_std``, ``n_repeats``, ``n_tabpfn_wins``).
 ``detected_events.gif`` / ``detected_events_still.png``
     A 16 s passage of a held-out match with labelled events (rings) and events
     detected by a model's out-of-sample LOMO predictions (filled dots), plus a
@@ -70,11 +78,13 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Arc, Circle, Patch, Rectangle
 from PIL import Image
 
+from tracking_events.evaluate import match_events_to_predictions
 from tracking_events.schema import (
     CLASS_NAMES,
     EVENT_CLASSES,
     FPS,
     MATCH_IDS,
+    TOLERANCE_S,
     MatchData,
 )
 
@@ -120,7 +130,8 @@ PITCH_LINE = "#A3A9A1"
 DPI = 150
 FIG_WIDTH_IN = 12.0  # 1,800 px at 150 dpi
 FIGURE_NAMES: tuple[str, ...] = (
-    "learning_curve", "results_overview", "label_variants", "confusion", "detected_events"
+    "learning_curve", "results_overview", "label_variants", "confusion", "paired_difference",
+    "detected_events",
 )
 # PLAN.md: learning curves "repeated over 10 random draws". The runner writes the
 # repeats of its current invocation (3 during the staged run's first pass), so the
@@ -225,6 +236,16 @@ def _fmt_int(n: float) -> str:
     return f"{int(np.rint(n)):,}"
 
 
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+OTHER_NOTE = (
+    "'other' labels (duels, clearances, tackles) stay on the per-half-aligned event clock (not "
+    "moved to the kick), so that class is noisy"
+)
+
+
 def _partial_line(notes: Sequence[str]) -> list[str]:
     return [f"Partial results: {'; '.join(notes)}."] if notes else []
 
@@ -278,10 +299,30 @@ def _metric(block: Mapping[str, Any], level: str, cls: str | None) -> tuple[floa
     return pc.get("f1"), pc.get("f1_ci95")
 
 
-def _yerr(point: float, ci: Sequence[float] | None) -> np.ndarray | None:
-    if ci is None or len(ci) != 2 or ci[0] is None or ci[1] is None:
-        return None
-    return np.array([[max(point - ci[0], 0.0)], [max(ci[1] - point, 0.0)]])
+def _ci_ok(ci: Sequence[float | None] | None) -> bool:
+    return ci is not None and len(ci) == 2 and ci[0] is not None and ci[1] is not None
+
+
+def _draw_interval(
+    ax: Any, pos: float, ci: Sequence[float], *, vertical: bool, color: str = "#333333",
+    lw: float = 0.9, cap: float = 0.0, gid: str | None = None, zorder: float = 3,
+) -> None:
+    """Draw the stored interval ``ci`` (lo -> hi) as it is, with optional end caps.
+
+    Unlike error bars relative to the point, nothing is clamped: a point outside
+    its interval still shows the interval exactly as stored.
+    """
+    lo, hi = float(ci[0]), float(ci[1])
+    if vertical:
+        coll = ax.vlines(pos, lo, hi, colors=color, linewidths=lw, zorder=zorder)
+        if cap:
+            ax.hlines([lo, hi], pos - cap, pos + cap, colors=color, linewidths=lw, zorder=zorder)
+    else:
+        coll = ax.hlines(pos, lo, hi, colors=color, linewidths=lw, zorder=zorder)
+        if cap:
+            ax.vlines([lo, hi], pos - cap, pos + cap, colors=color, linewidths=lw, zorder=zorder)
+    if gid:
+        coll.set_gid(gid)
 
 
 def _fold_note(name: str, block: Mapping[str, Any]) -> str | None:
@@ -301,14 +342,20 @@ def _model_legend_label(name: str, block: Mapping[str, Any] | None) -> str:
     return label
 
 
-def _lomo_partial_notes(lomo: Mapping[str, Any] | None, variant: str) -> list[str]:
-    models = _variant_models(lomo, variant)
+def _lomo_partial_notes(
+    lomo: Mapping[str, Any] | None, variant: str, shown: Sequence[str] | None = None,
+    folds: bool = True,
+) -> list[str]:
+    """Missing / incomplete LOMO models of ``variant`` among the models a figure shows."""
+    keep = set(shown) if shown is not None else set(MODEL_ORDER)
+    models = {m: b for m, b in _variant_models(lomo, variant).items() if m in keep}
     notes: list[str] = []
-    absent = [MODEL_LABELS[m] for m in PLANNED_LOMO.get(variant, ()) if m not in models]
+    absent = [MODEL_LABELS[m] for m in PLANNED_LOMO.get(variant, ())
+              if m not in models and m in keep]
     if absent:
         notes.append(f"not yet available ({variant}): {', '.join(absent)}")
     for name, block in models.items():
-        note = _fold_note(name, block)
+        note = _fold_note(name, block) if folds else None
         if note:
             notes.append(f"{note} ({variant})")
     return notes
@@ -495,6 +542,8 @@ def _learning_curve_figure(curve: Mapping[str, Any] | None, variant: str) -> Fig
     sel = select_complete_repeats(pts, sizes, planned)
     points = sel.points
     models = [m for m in MODEL_ORDER if m in set(points["model"])]
+    # the cap only matters where a TabPFN curve is drawn
+    show_cap = cap is not None and "tabpfn" in models
 
     fig = _new_figure(FIG_WIDTH_IN, 8.6)
     gs = fig.add_gridspec(2, 2, left=0.075, right=0.985, top=0.835, bottom=0.2,
@@ -522,25 +571,25 @@ def _learning_curve_figure(curve: Mapping[str, Any] | None, variant: str) -> Fig
                 ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
                 if pos:
                     ax.set_xticks(pos, lab)
-                if cap is not None:
+                if show_cap:
                     ax.axvspan(float(cap), right, color=SHADE, zorder=0, lw=0)
                     ax.axvline(float(cap), color="#777777", ls="--", lw=1.0, zorder=1)
-                boundary = float(cap) if cap is not None else None
+                boundary = float(cap) if show_cap else None
                 ax.set_xlabel("Training rows (log scale)")
             else:
                 ks = [int(k) for k in sizes.get("matches", [])]
                 pos, lab = _matches_ticks(points, ks)
                 ax.set_xlim(min(ks, default=1) - 0.4, max(ks, default=6) + 0.4)
                 ax.set_xticks(pos, lab)
-                boundary = _cap_boundary_matches(points, float(cap)) if cap is not None else None
+                boundary = _cap_boundary_matches(points, float(cap)) if show_cap else None
                 if boundary is not None:
                     ax.axvspan(boundary, ax.get_xlim()[1], color=SHADE, zorder=0, lw=0)
                     ax.axvline(boundary, color="#777777", ls="--", lw=1.0, zorder=1)
                 ax.set_xlabel("Training matches (all their candidate rows)")
                 ax.tick_params(labelleft=False)
-            if r == 0 and boundary is not None and cap is not None:
-                ax.text(boundary, 0.035, f" TabPFN context capped\n at {_fmt_int(cap)} rows: "
-                        "stratified\n subsample from here on",
+            if r == 0 and boundary is not None and show_cap:
+                ax.text(boundary, 0.035, f" TabPFN context capped:\n above {_fmt_int(cap)} rows "
+                        "it sees a\n stratified subsample",
                         fontsize=7.5, color=MUTED, ha="left", va="bottom")
             if c == 0:
                 ax.set_ylabel(ylabel)
@@ -552,10 +601,13 @@ def _learning_curve_figure(curve: Mapping[str, Any] | None, variant: str) -> Fig
                 continue
             _curve_panel(ax, points, summ, cname, metric, models)
 
+    def _reps(n: int) -> str:
+        return _plural(n, "repeat") if n else "no repeat yet"
+
     if n_rows_rep == n_match_rep:
-        nrep = f"{n_rows_rep} repeats"
+        nrep = _reps(n_rows_rep)
     else:
-        nrep = f"{n_rows_rep} repeats (rows) / {n_match_rep} repeats (matches)"
+        nrep = f"{_reps(n_rows_rep)} (rows) / {_reps(n_match_rep)} (matches)"
     if planned is not None and 0 < max(n_rows_rep, n_match_rep) < planned:
         nrep += f" of {planned} planned"
     _titles(
@@ -568,7 +620,7 @@ def _learning_curve_figure(curve: Mapping[str, Any] | None, variant: str) -> Fig
     )
     handles = [Line2D([], [], color=MODEL_COLORS[m], marker=MODEL_MARKERS[m], lw=2, ms=5,
                       label=MODEL_LABELS[m]) for m in models]
-    if cap is not None:
+    if show_cap:
         handles.append(Patch(facecolor=SHADE, edgecolor="#777777", linestyle="--",
                              label=f"TabPFN context capped at {_fmt_int(cap)} rows"))
     if handles:
@@ -586,11 +638,11 @@ def _learning_curve_figure(curve: Mapping[str, Any] | None, variant: str) -> Fig
         "; ".join(band_text).capitalize() + "." if band_text else "",
         ("Each repeat holds out one match and draws nested training subsets from the other six, "
          "identical for every model. Rows curve: 'all' = every candidate row of the 6 training "
-         "matches. Macro F1 averages no_event, pass, shot and other; 'other' is a noisy class "
-         "(labels on the uncorrected event clock, see NOTES.md), which pulls macro F1 down."),
-        (f"Shaded: beyond {_fmt_int(cap)} training rows TabPFN is fitted on a class-stratified "
+         "matches. Macro F1 averages no_event, pass, shot and other; " + OTHER_NOTE
+         + " (see NOTES.md), which pulls macro F1 down."),
+        (f"Shaded: above {_fmt_int(cap)} training rows TabPFN is fitted on a class-stratified "
          f"{_fmt_int(cap)}-row subsample (CPU limit), while XGBoost and the rules see every row."
-         if cap is not None else ""),
+         if show_cap else ""),
         *_partial_line(
             sel.notes if not pts.empty else
             [f"learning-curve stages not reported yet (0 of {planned} planned repeats)"]
@@ -618,22 +670,50 @@ def _bar_groups(
             if point is None:
                 continue
             x = x0 + (mi - (n - 1) / 2) * width
-            yerr = _yerr(point, ci)
             ax.bar(x, point, width=width * 0.92, color=MODEL_COLORS[name], zorder=2,
                    gid=f"model:{name}")
-            if yerr is not None:
-                ax.errorbar(x, point, yerr=yerr, fmt="none", ecolor="#333333", elinewidth=0.9,
-                            capsize=2.0, zorder=3)
+            if _ci_ok(ci):
+                _draw_interval(ax, x, ci, vertical=True, cap=min(0.04, width * 0.2),
+                               gid=f"ci:{name}:{level}:{cls or 'macro'}")
             if cls in show_values_for:
-                top = point if yerr is None else point + yerr[1][0]
+                top = max(point, float(ci[1])) if _ci_ok(ci) else point
                 ax.text(x, top + 0.015, f"{point:.2f}", ha="center", va="bottom", fontsize=7.5,
                         rotation=90 if n > 3 else 0, color=TEXT)
+
+
+def _reference_block(models: Mapping[str, Any]) -> dict[str, Any]:
+    """The block of the model with the most folds done (first in MODEL_ORDER on ties)."""
+    if not models:
+        return {}
+    name = max(models, key=lambda m: (models[m].get("n_folds_done") or 0,
+                                      -MODEL_ORDER.index(m) if m in MODEL_ORDER else 0))
+    return dict(models[name])
+
+
+def _coverage_notes(models: Mapping[str, Any]) -> list[str]:
+    """Models with folds missing: their scores cover fewer rows / events (read from the JSON)."""
+    notes = []
+    for name, block in models.items():
+        if not block.get("folds_missing"):
+            continue
+        n = (block.get("candidate") or {}).get("n")
+        n_ev = (block.get("end_to_end") or {}).get("n_events")
+        total = (block.get("n_folds_done") or 0) + len(block["folds_missing"])
+        notes.append(
+            f"{MODEL_LABELS.get(name, name)} has {block.get('n_folds_done')} of {total} folds "
+            "done, so its scores cover fewer rows"
+            + (f" ({_fmt_int(n)} candidate rows" if n is not None else "")
+            + (f", {_fmt_int(n_ev)} labelled events)" if n_ev is not None else
+               (")" if n is not None else ""))
+            + "; supports on the axis are those of the model with the most folds"
+        )
+    return notes
 
 
 def _group_labels(models: dict[str, Any], level: str, groups: Sequence[str | None],
                   n_classes: int) -> tuple[list[float], list[str]]:
     pos, lab = [], []
-    any_block = next(iter(models.values()), {})
+    any_block = _reference_block(models)
     unit = "rows" if level == "candidate" else "events"
     for gi, cls in enumerate(groups):
         if cls is None:
@@ -663,7 +743,7 @@ def _results_overview_figure(lomo: Mapping[str, Any] | None, variant: str) -> Fi
     ax_e = fig.add_subplot(gs[0, 1], sharey=ax_c)
     cand_groups: list[str | None] = ["pass", "shot", "other", "no_event", None]
     e2e_groups: list[str | None] = ["pass", "shot", "other", None]
-    any_block = next(iter(models.values()), {})
+    any_block = _reference_block(models)
     tol = (any_block.get("end_to_end") or {}).get("tolerance_s")
     titles = {
         "candidate": "(a) Candidate level: each detected ball touch classified",
@@ -722,9 +802,8 @@ def _results_overview_figure(lomo: Mapping[str, Any] | None, variant: str) -> Fi
         + (f"End to end: {_fmt_int(n_ev)} labelled events, each matched one-to-one to a "
            f"candidate predicted as its class within {tol:g} s (events with no candidate are "
            "misses), macro F1 over the 3 event classes." if n_ev and tol is not None else ""),
-        ("'other' (duels, clearances, tackles) stays on the noisy event clock (see NOTES.md), "
-         "which limits every model on that class."),
-        *_partial_line(_lomo_partial_notes(lomo, variant)),
+        (OTHER_NOTE + " (see NOTES.md)."),
+        *_partial_line(_lomo_partial_notes(lomo, variant, folds=False) + _coverage_notes(models)),
     ]
     _footnote(fig, [n for n in notes if n])
     return fig
@@ -756,6 +835,21 @@ def candidate_recall_table(recall: Mapping[str, Any] | None, tolerance_s: float 
     return pd.DataFrame(out, columns=cols)
 
 
+def _zoom_range(values: Sequence[float], step: float = 0.05,
+                min_width: float = 0.1) -> tuple[float, float]:
+    """An x range around ``values`` on a ``step`` grid, at least ``min_width`` wide, in [0, 1]."""
+    if not values:
+        return 0.0, 1.0
+    lo, hi = min(values), max(values)
+    pad = max(0.01, 0.08 * (hi - lo))
+    lo = math.floor((lo - pad) / step) * step
+    hi = math.ceil((hi + pad) / step) * step
+    while hi - lo < min_width - 1e-9:
+        lo, hi = lo - step / 2, hi + step / 2
+    lo, hi = max(0.0, lo), min(1.0, hi)
+    return round(lo, 4), round(hi, 4)
+
+
 def label_variants_figure(
     lomo: Mapping[str, Any] | None, recall: Mapping[str, Any] | None
 ) -> Figure:
@@ -779,16 +873,16 @@ def _label_variants_figure(lomo: Mapping[str, Any] | None,
     for i, (level, cls, title) in enumerate(panels):
         ax = fig.add_subplot(gs[i // 2, i % 2])
         ax.set_title(title, fontsize=10, fontweight="bold")
-        ax.set_xlim(0, 1)
-        ax.set_xticks(np.linspace(0, 1, 6))
         ax.grid(axis="x", color=GRID, lw=0.7)
         ax.set_axisbelow(True)
-        ax.set_xlabel("F1")
         if not models:
+            ax.set_xlim(0, 1)
+            ax.set_xlabel("F1")
             _empty_panel(ax, "no LOMO results yet")
             ax.set_yticks([])
             continue
         ys = np.arange(len(models))[::-1].astype(float)
+        values: list[float] = []
         for y, name in zip(ys, models, strict=True):
             color = MODEL_COLORS[name]
             for variant, blocks, dy, face in (("synced", syn, 0.17, color),
@@ -798,12 +892,19 @@ def _label_variants_figure(lomo: Mapping[str, Any] | None,
                 point, ci = _metric(blocks[name], level, cls)
                 if point is None:
                     continue
-                if ci is not None and ci[0] is not None and ci[1] is not None:
-                    ax.plot(ci, [y + dy] * 2, color=color, lw=1.6, solid_capstyle="butt",
-                            zorder=2)
-                ax.plot([point], [y + dy], color=color, marker=MODEL_MARKERS[name], ms=6.5,
-                        mfc=face,
-                        mec=color, mew=1.5, ls="none", zorder=3, gid=f"model:{name}")
+                values.append(float(point))
+                if _ci_ok(ci):
+                    values += [float(ci[0]), float(ci[1])]
+                    _draw_interval(ax, y + dy, ci, vertical=False, color=color, lw=1.4,
+                                   cap=0.07, gid=f"ci:{name}:{variant}:{level}:{cls or 'macro'}",
+                                   zorder=2)
+                ax.plot([point], [y + dy], color=color, marker=MODEL_MARKERS[name], ms=4.5,
+                        mfc=face, mec=color, mew=1.2, ls="none", zorder=3,
+                        gid=f"model:{name}")
+        lo, hi = _zoom_range(values)
+        ax.set_xlim(lo, hi)
+        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(5))
+        ax.set_xlabel(f"F1 (axis zoomed to {lo:.2f}-{hi:.2f}, not from 0)", fontsize=8.5)
         ax.set_yticks(ys, [MODEL_LABELS[m] for m in models])
         ax.set_ylim(-0.6, len(models) - 0.4)
         ax.tick_params(axis="y", length=0)
@@ -852,8 +953,10 @@ def _label_variants_figure(lomo: Mapping[str, Any] | None,
     fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.006, 0.9), ncol=2,
                fontsize=9)
     notes = [
-        ("Horizontal lines: bootstrap 95% interval over match halves. Marker colour/shape = model "
-         "(same as in every figure). The variants use different tolerances (0.5 s vs 1.0 s) and "
+        ("(a)-(d): horizontal lines = bootstrap 95% interval over match halves; marker colour and "
+         "shape = model (same colours as in every figure). Each panel's F1 axis is zoomed to its "
+         "values so the intervals are visible. The variants use different tolerances (0.5 s vs "
+         "1.0 s) and "
          "different labels, so their scores are not directly comparable; what matters is whether "
          "the ranking of the models holds."),
         ("(e) Raw clock: event times as delivered. Per-half offset: a constant clock offset per "
@@ -862,9 +965,9 @@ def _label_variants_figure(lomo: Mapping[str, Any] | None,
          "construction, because labels are moved onto kick-like moments the detector also "
          "finds."),
     ]
-    partial = _lomo_partial_notes(lomo, "synced") if lomo else []
+    partial = _lomo_partial_notes(lomo, "synced", CORE_MODELS) if lomo else []
     if lomo:
-        partial += _lomo_partial_notes(lomo, "rawclock")
+        partial += _lomo_partial_notes(lomo, "rawclock", CORE_MODELS)
         if not raw:
             partial.append("rawclock LOMO stage not run yet: hollow markers missing")
     else:
@@ -889,10 +992,10 @@ def _confusion_figure(lomo: Mapping[str, Any] | None, variant: str) -> Figure:
     models = {m: b for m, b in _variant_models(lomo, variant).items()
               if (b.get("candidate") or {}).get("confusion")}
     n = max(len(models), 1)
-    width = max(FIG_WIDTH_IN, 3.05 * n + 1.0)
+    width = max(FIG_WIDTH_IN, 3.1 * n + 1.1)
     fig = _new_figure(width, 5.3)
-    left, right = 0.085, 0.92
-    gs = fig.add_gridspec(1, n, left=left, right=right, top=0.76, bottom=0.2, wspace=0.12)
+    left, right = 0.075, 0.87
+    gs = fig.add_gridspec(1, n, left=left, right=right, top=0.76, bottom=0.2, wspace=0.3)
     cmap = matplotlib.colormaps["Greys"]
     names = ["no event" if c == "no_event" else c for c in CLASS_NAMES]
     im = None
@@ -913,10 +1016,10 @@ def _confusion_figure(lomo: Mapping[str, Any] | None, variant: str) -> Figure:
                         va="center", fontsize=8, color="white" if dark else TEXT,
                         fontweight="bold" if r == c else "normal")
         ax.set_xticks(range(len(names)), names)
-        ax.set_yticks(range(len(names)),
-                      [f"{nm}\n{_fmt_int(s)}" for nm, s in zip(names, conf.sum(axis=1),
-                                                                 strict=True)]
-                      if i == 0 else [])
+        ax.set_yticks(range(len(names)), names if i == 0 else [])
+        for r, total in enumerate(conf.sum(axis=1)):  # this model's own row supports
+            ax.text(3.58, r, f"n={_fmt_int(total)}", ha="left", va="center", fontsize=7.5,
+                    color=MUTED)
         ax.tick_params(length=0)
         for s in ax.spines.values():
             s.set_visible(False)
@@ -926,9 +1029,10 @@ def _confusion_figure(lomo: Mapping[str, Any] | None, variant: str) -> Figure:
         ax.set_title("", loc="left")
         ax.add_patch(Rectangle((-0.5, -0.6), 4.0, 0.07, color=MODEL_COLORS[name],
                                clip_on=False, gid=f"model:{name}"))
-        ax.set_title(_model_legend_label(name, block), fontsize=10, fontweight="bold", pad=13)
+        ax.set_title(_model_legend_label(name, block).replace(" (", "\n("), fontsize=10,
+                     fontweight="bold", pad=13)
     if im is not None:
-        cax = fig.add_axes((right + 0.015, 0.2, 0.012, 0.56))
+        cax = fig.add_axes((right + 0.06, 0.2, 0.012, 0.56))
         cb = fig.colorbar(im, cax=cax, ticks=np.linspace(0, 1, 6))
         cb.ax.set_ylim(0, 1)
         cb.ax.set_yticklabels([f"{v:.0%}" for v in np.linspace(0, 1, 6)])
@@ -941,8 +1045,8 @@ def _confusion_figure(lomo: Mapping[str, Any] | None, variant: str) -> Figure:
         "true-class row and number of candidates.",
     )
     notes = [
-        ("Rows sum to 100%. Row labels give the number of candidates of each true class. 'other' "
-         "(duels, clearances, tackles) keeps labels on the noisy event clock (see NOTES.md)."),
+        ("Rows sum to 100%. n = number of candidates of each true class in that model's "
+         "held-out folds. " + OTHER_NOTE + " (see NOTES.md)."),
         *_partial_line(_lomo_partial_notes(lomo, variant) if lomo else
                        ["lomo_metrics.json not available"]),
     ]
@@ -951,7 +1055,219 @@ def _confusion_figure(lomo: Mapping[str, Any] | None, variant: str) -> Figure:
 
 
 # ---------------------------------------------------------------------------
-# 5. animated pitch clip
+# 5. paired differences TabPFN minus XGBoost
+# ---------------------------------------------------------------------------
+
+PAIRED_LOMO: tuple[tuple[str, str, str], ...] = (
+    # (key in lomo_metrics.json paired block, label, model whose colour marks it)
+    ("tabpfn_minus_xgboost", "TabPFN minus XGBoost", "tabpfn"),
+    ("tabpfn_full_minus_tabpfn", "TabPFN without cap minus TabPFN", "tabpfn_full"),
+)
+PAIRED_METRICS: tuple[tuple[str, str], ...] = (
+    ("candidate_macro_f1", "candidate macro F1"),
+    ("candidate_pass_f1", "candidate pass F1"),
+    ("end_to_end_macro_f1", "end-to-end macro F1"),
+    ("end_to_end_pass_f1", "end-to-end pass F1"),
+)
+
+
+def _symmetric_limit(values: Sequence[float], floor: float = 0.02) -> float:
+    finite = [abs(v) for v in values if v is not None and math.isfinite(v)]
+    m = max([*finite, floor * 0.8]) * 1.25
+    return math.ceil(m * 100) / 100
+
+
+def curve_paired_points(curve: Mapping[str, Any] | None, variant: str = "synced"
+                        ) -> pd.DataFrame:
+    """``paired_tabpfn_minus_xgboost`` of ``learning_curve.json`` as stored, one row per point."""
+    cols = ["curve", "size_key", "n_repeats", "diff_mean", "diff_std", "n_tabpfn_wins", "n_ties"]
+    block = ((curve or {}).get("variants", {}).get(variant, {}) or {})
+    rows = block.get("paired_tabpfn_minus_xgboost") or []
+    if not rows:
+        return pd.DataFrame(columns=cols)
+    df = pd.DataFrame(rows)
+    df["size_key"] = [_ALL if s is None or (isinstance(s, float) and math.isnan(s)) else int(s)
+                      for s in df["size"].astype(object)]
+    for c in ("n_ties",):
+        if c not in df:
+            df[c] = 0
+    return df[cols].reset_index(drop=True)
+
+
+def paired_difference_figure(
+    lomo: Mapping[str, Any] | None, curve: Mapping[str, Any] | None, variant: str = "synced"
+) -> Figure:
+    """TabPFN minus XGBoost: LOMO paired differences and learning-curve differences."""
+    with _style():
+        return _paired_difference_figure(lomo, curve, variant)
+
+
+def _paired_difference_figure(lomo: Mapping[str, Any] | None, curve: Mapping[str, Any] | None,
+                              variant: str) -> Figure:
+    fig = _new_figure(FIG_WIDTH_IN, 6.0)
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.25, 1, 1], left=0.135, right=0.985, top=0.8,
+                          bottom=0.3, wspace=0.22)
+    ax_a = fig.add_subplot(gs[0, 0])
+    ax_b = fig.add_subplot(gs[0, 1])
+    ax_c = fig.add_subplot(gs[0, 2], sharey=ax_b)
+    notes: list[str] = []
+    partial: list[str] = []
+
+    # (a) LOMO paired differences
+    paired = ((lomo or {}).get("variants", {}).get(variant, {}) or {}).get("paired") or {}
+    present = [(k, lab, m) for k, lab, m in PAIRED_LOMO if k in paired]
+    ax_a.set_title("(a) Leave-one-match-out: paired difference", fontsize=10, fontweight="bold")
+    ax_a.axvline(0, color="#555555", lw=0.9, zorder=1)
+    ax_a.grid(axis="x", color=GRID, lw=0.7)
+    ax_a.set_axisbelow(True)
+    if not present:
+        _empty_panel(ax_a, "no paired LOMO results yet")
+        ax_a.set_yticks([])
+        ax_a.set_xlim(-0.05, 0.05)
+        partial.append("LOMO paired differences not available yet")
+    else:
+        ys, labels, values = [], [], []
+        y = 0.0
+        for gi, (key, glabel, model) in enumerate(present):
+            block = paired[key]
+            if gi:
+                ax_a.axhline(y + 0.5, color=GRID, lw=0.8)
+            header_y = y
+            y -= 0.9
+            for mkey, mlabel in PAIRED_METRICS:
+                entry = block.get(mkey)
+                if not entry or entry.get("difference") is None:
+                    continue
+                d = float(entry["difference"])
+                ci = entry.get("ci95")
+                values.append(d)
+                if _ci_ok(ci):
+                    values += [float(ci[0]), float(ci[1])]
+                    _draw_interval(ax_a, y, ci, vertical=False, color=MODEL_COLORS[model],
+                                   lw=1.6, cap=0.16, gid=f"ci:paired:{key}:{mkey}")
+                ax_a.plot([d], [y], marker=MODEL_MARKERS[model], ms=5.5, color=MODEL_COLORS[model],
+                          ls="none", zorder=3, gid=f"model:{model}")
+                ax_a.text(d, y + 0.3, f"{d:+.3f}".replace("-", "−"), ha="center", va="bottom",
+                          fontsize=7.5)
+                ys.append(y)
+                labels.append(mlabel)
+                y -= 1.0
+            ax_a.text(0.0, header_y, glabel, transform=ax_a.get_yaxis_transform(),
+                      ha="left", va="center", fontsize=8.5, fontweight="bold")
+            y -= 0.4
+        lim = _symmetric_limit(values)
+        ax_a.set_xlim(-lim, lim)
+        ax_a.set_ylim(y + 0.6, 0.6)
+        ax_a.set_yticks(ys, labels)
+        ax_a.tick_params(axis="y", length=0)
+        ax_a.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(5, symmetric=True))
+        n_halves = next((e.get("n_halves") for k, _, _ in present
+                         for e in paired[k].values() if isinstance(e, dict)
+                         and e.get("n_halves")), None)
+        notes.append(
+            "(a) Dots: difference of the pooled F1 of two models on the same held-out matches; "
+            "lines: bootstrap 95% interval of that difference (both models scored on the same "
+            "resampled match halves" + (f", {n_halves} halves" if n_halves else "") + ")."
+        )
+        if "tabpfn_full_minus_tabpfn" not in paired:
+            partial.append("TabPFN without context cap not yet run (no second group in (a))")
+    ax_a.set_xlabel("F1 difference (first minus second model)\n"
+                    "← second model better    first model better →", fontsize=8.5)
+
+    # (b), (c) learning-curve paired differences
+    cp = curve_paired_points(curve, variant)
+    pts = learning_curve_points(curve, variant)
+    cap = (curve or {}).get("tabpfn_context_cap")
+    planned = max(int((curve or {}).get("repeats_planned") or 0), PLAN_REPEATS)
+    sizes = (curve or {}).get("sizes") or {"rows": [100, 300, 1000, 3000, None],
+                                           "matches": [1, 2, 3, 4, 5, 6]}
+    lim_vals = [*(cp["diff_mean"] + cp["diff_std"].fillna(0)).tolist(),
+                *(cp["diff_mean"] - cp["diff_std"].fillna(0)).tolist()] if len(cp) else []
+    lim = _symmetric_limit(lim_vals, floor=0.05)
+    for ax, cname, letter in ((ax_b, "rows", "b"), (ax_c, "matches", "c")):
+        title = "rows" if cname == "rows" else "matches"
+        ax.set_title(f"({letter}) Learning curve by training {title}", fontsize=9.5,
+                     fontweight="bold")
+        ax.axhline(0, color="#555555", lw=0.9, zorder=1)
+        ax.grid(axis="y", color=GRID, lw=0.7)
+        ax.set_axisbelow(True)
+        ax.set_ylim(-lim, lim)
+        sub = cp.loc[cp["curve"] == cname].copy()
+        if cname == "rows":
+            ax.set_xscale("log")
+            all_x = pts.loc[(pts["curve"] == "rows") & (pts["size_key"] == _ALL), "x"]
+            x_all = float(all_x.mean()) if len(all_x) else 12000.0
+            sub["x"] = [x_all if k == _ALL else float(k) for k in sub["size_key"]]
+            ticks = [x_all if s is None else float(s) for s in sizes.get("rows", [])]
+            labs = [("all" + (f"\n(≈{x_all / 1000:.1f}k)" if len(all_x) else "")) if s is None
+                    else _fmt_int(s) for s in sizes.get("rows", [])]
+            right = max([*ticks, 16000.0]) * 1.45
+            ax.set_xlim(70.0, right)
+            ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+            ax.set_xticks(ticks, labs)
+            ax.set_xlabel("Training rows (log scale)")
+            boundary = float(cap) if cap is not None else None
+        else:
+            sub["x"] = sub["size_key"].astype(float)
+            ks = [int(k) for k in sizes.get("matches", [])]
+            ax.set_xlim(min(ks, default=1) - 0.5, max(ks, default=6) + 0.5)
+            ax.set_xticks(ks)
+            ax.set_xlabel("Training matches")
+            boundary = _cap_boundary_matches(pts, float(cap)) if cap is not None else None
+            ax.tick_params(labelleft=False)
+        if sub.empty:
+            _empty_panel(ax, "no paired learning-curve\nresults yet")
+            if not cp.empty:
+                partial.append(f"{cname} curve: no paired results reported yet")
+            continue
+        if boundary is not None:
+            ax.axvspan(boundary, ax.get_xlim()[1], color=SHADE, zorder=0, lw=0)
+            ax.axvline(boundary, color="#777777", ls="--", lw=1.0, zorder=1)
+        sub = sub.sort_values("x")
+        color = MODEL_COLORS["tabpfn"]
+        for r in sub.itertuples(index=False):
+            if r.diff_std is not None and math.isfinite(r.diff_std):
+                _draw_interval(ax, r.x, [r.diff_mean - r.diff_std, r.diff_mean + r.diff_std],
+                               vertical=True, color=color, lw=1.3,
+                               cap=(r.x * 0.06 if cname == "rows" else 0.08),
+                               gid=f"ci:curve:{cname}:{r.size_key}")
+            ax.text(r.x, -lim * 0.93, f"{int(r.n_tabpfn_wins)}/{int(r.n_repeats)}",
+                    ha="center", va="bottom", fontsize=7.5, color=MUTED)
+        ax.plot(sub["x"], sub["diff_mean"], color=color, marker=MODEL_MARKERS["tabpfn"], ms=5,
+                lw=1.6, zorder=3, gid="model:tabpfn")
+        n_min, n_max = int(sub["n_repeats"].min()), int(sub["n_repeats"].max())
+        if n_max < planned:
+            reps = f"{n_min}" if n_min == n_max else f"{n_min}-{n_max}"
+            partial.append(f"{cname} curve: {reps} of {planned} planned repeats")
+    ax_b.set_ylabel("TabPFN minus XGBoost, macro F1")
+    for ax in (ax_b,):
+        ax.text(0.02, 0.98, "TabPFN better ↑", transform=ax.transAxes, ha="left", va="top",
+                fontsize=8, color=MUTED)
+        ax.text(0.02, 0.10, "XGBoost better ↓", transform=ax.transAxes, ha="left", va="bottom",
+                fontsize=8, color=MUTED)
+    if cp.empty:
+        partial.append("learning-curve paired differences not reported yet")
+    else:
+        notes.append(
+            "(b), (c) Line: mean over repeats of the per-repeat difference (identical training "
+            "subsets and held-out match for both models); bars: ± 1 std over repeats (none with "
+            "a single repeat); k/n under each point: repeats in which TabPFN scored higher."
+        )
+        if cap is not None:
+            notes.append(f"Shaded: above {_fmt_int(cap)} training rows TabPFN sees a "
+                         f"class-stratified {_fmt_int(cap)}-row subsample; XGBoost sees every row.")
+    _titles(
+        fig,
+        "TabPFN vs XGBoost: the paired differences behind the headline",
+        f"Differences on identical splits ({variant} labels). The 0-1 axes elsewhere hide "
+        "gaps of a few hundredths; here the axis is symmetric around zero.",
+    )
+    _footnote(fig, [*notes, *_partial_line(partial)])
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# 6. animated pitch clip
 # ---------------------------------------------------------------------------
 
 
@@ -1046,6 +1362,24 @@ class ClipData:
     pitch_length: float
     pitch_width: float
     note: str = ""
+    n_labelled: int = 0  # labelled events in the window
+    n_hits: int = 0  # of those, matched to a detection of the same class (end-to-end rule)
+    n_false_alarms: int = 0  # detections in the window matched to no labelled event
+    tolerance_s: float = TOLERANCE_S
+
+    @property
+    def caption(self) -> str:
+        """One line with this window's counts (the end-to-end matching rule of the scores)."""
+        return (f"This window: {self.n_hits} of {self.n_labelled} labelled events detected "
+                f"(same class, ±{self.tolerance_s:g} s), "
+                f"{_plural(self.n_false_alarms, 'false alarm')}; picked by rule (shot with most "
+                "passes before it), not typical.")
+
+    @property
+    def first_alive(self) -> int:
+        """Index of the first frame with the ball in play (0 if none is)."""
+        alive = np.flatnonzero(self.alive)
+        return int(alive[0]) if alive.size else 0
 
 
 def _clock(period: int, t: float) -> str:
@@ -1055,13 +1389,15 @@ def _clock(period: int, t: float) -> str:
 
 def build_clip_data(
     match: MatchData, events: pd.DataFrame, preds: pd.DataFrame, window: ClipWindow, model: str,
-    note: str = "",
+    note: str = "", tolerance_s: float = TOLERANCE_S,
 ) -> ClipData:
     """Tracking, labelled and detected events of ``window`` in one match.
 
     ``events``: labelled events (``match_id, period_id, t, label_name``);
     ``preds``: out-of-sample predictions (``match_id, period_id, t, pred_name``).
-    Event markers sit at the ball position of the nearest frame.
+    Event markers sit at the ball position of the nearest frame. The caption counts
+    use ``evaluate.match_events_to_predictions`` (the end-to-end score's one-to-one
+    matching) on the events and predictions inside the window.
     """
     fr = match.frames
     mask = ((fr["period_id"] == window.period_id) & (fr["t"] >= window.t_start - 1e-9)
@@ -1095,6 +1431,13 @@ def build_clip_data(
 
     labelled = located(events, "label_name")
     detected = located(preds, "pred_name")
+    key = {"match_id": window.match_id, "period_id": window.period_id}
+    outcomes = match_events_to_predictions(
+        labelled[["t", "label_name"]].assign(**key),
+        detected[["t", "label_name"]].rename(columns={"label_name": "pred_name"}).assign(**key),
+        tolerance_s,
+    )
+    counts = outcomes["outcome"].value_counts() if len(outcomes) else pd.Series(dtype=int)
     meta = match.meta or {}
     home_name = str(meta.get("home_team") or "home")
     away_name = str(meta.get("away_team") or "away")
@@ -1102,7 +1445,9 @@ def build_clip_data(
     title = (f"{home_name} vs {away_name} ({window.match_id}), {half} half, "
              f"{_clock(window.period_id, window.t_start)}-{_clock(window.period_id, window.t_end)}")
     return ClipData(window, model, title, t, ball, alive, home, away, labelled, detected,
-                    home_name, away_name, match.pitch_length, match.pitch_width, note)
+                    home_name, away_name, match.pitch_length, match.pitch_width, note,
+                    n_labelled=len(labelled), n_hits=int(counts.get("tp", 0)),
+                    n_false_alarms=int(counts.get("fp", 0)), tolerance_s=tolerance_s)
 
 
 def draw_pitch(ax: Any, length: float = 105.0, width: float = 68.0) -> None:
@@ -1163,8 +1508,16 @@ class ClipRenderer:
                "(out-of-sample, this match held out).")
         if clip.note:
             sub += f" {clip.note}"
-        fig.text(0.015, 0.955, _wrap([sub], 115), fontsize=8.5, color=MUTED, va="top")
-        ax = fig.add_axes((0.01, 0.30, 0.98, 0.625))
+        sub_text = _wrap([sub], 115)
+        fig.text(0.015, 0.957, sub_text, fontsize=8.5, color=MUTED, va="top")
+        cap_y = 0.957 - 0.0215 * (sub_text.count("\n") + 1)
+        cap_text = fig.text(0.015, cap_y, clip.caption, fontsize=8, color=TEXT, va="top")
+        renderer = fig.canvas.get_renderer()
+        while (cap_text.get_window_extent(renderer).x1 > 0.99 * fig.bbox.width
+               and cap_text.get_fontsize() > 6):  # one line that fits the width
+            cap_text.set_fontsize(cap_text.get_fontsize() - 0.25)
+        top = cap_y - 0.03
+        ax = fig.add_axes((0.01, 0.30, 0.98, top - 0.30))
         draw_pitch(ax, clip.pitch_length, clip.pitch_width)
         ax.annotate("", xy=(L * 0.32, -W - 1.6), xytext=(-L * 0.32, -W - 1.6),
                     arrowprops={"arrowstyle": "->", "color": MUTED, "lw": 0.9},
@@ -1350,7 +1703,7 @@ def make_clip_gif(
     best: ClipResult | None = None
     for step, width in settings:
         renderer = ClipRenderer(clip, dpi=width / 8.0)
-        idx = list(range(0, clip.t.size, step))
+        idx = list(range(clip.first_alive, clip.t.size, step))  # skip leading dead-ball frames
         frames = [renderer.rgb(i) for i in idx]
         size = write_gif(frames, path, fps=FPS / step)
         res = ClipResult(path, size, step, frames[0].shape[1], FPS / step, len(frames))
@@ -1361,7 +1714,7 @@ def make_clip_gif(
     assert best is not None
     if best.size_bytes != path.stat().st_size:  # the last attempt was not the smallest
         renderer = ClipRenderer(clip, dpi=best.width_px / 8.0)
-        frames = [renderer.rgb(i) for i in range(0, clip.t.size, best.step)]
+        frames = [renderer.rgb(i) for i in range(clip.first_alive, clip.t.size, best.step)]
         write_gif(frames, path, fps=best.fps)
     if path.stat().st_size >= max_bytes:
         raise RuntimeError(f"GIF {path} is {path.stat().st_size} bytes, over {max_bytes}")
@@ -1442,6 +1795,7 @@ def run(results_dir: Path, figures_dir: Path, data_dir: Path, only: str | None =
         "results_overview": lambda: results_overview_figure(res.lomo),
         "label_variants": lambda: label_variants_figure(res.lomo, res.recall),
         "confusion": lambda: confusion_figure(res.lomo),
+        "paired_difference": lambda: paired_difference_figure(res.lomo, res.curve),
     }
     for name, build in builders.items():
         if only and name != only:

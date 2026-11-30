@@ -65,6 +65,24 @@ def _model_block(base: float, folds_done: list[str] | None = None) -> dict[str, 
     }
 
 
+def _paired_entry(a: str, b: str, diff: float) -> dict[str, Any]:
+    return {a: 0.6 + diff, b: 0.6, "difference": diff, "ci95": [diff - 0.02, diff + 0.015],
+            "n_halves": 14}
+
+
+def make_paired(models: tuple[str, ...]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for a, b in (("tabpfn", "xgboost"), ("tabpfn_full", "tabpfn")):
+        if a in models and b in models:
+            out[f"{a}_minus_{b}"] = {
+                "comparison": f"{a} minus {b}", "folds": MATCHES,
+                **{f"{lev}_{m}_f1": _paired_entry(a, b, d)
+                   for lev in ("candidate", "end_to_end")
+                   for m, d in (("macro", -0.003), ("pass", 0.002))},
+            }
+    return out
+
+
 def make_lomo(models: tuple[str, ...] = ("rules", "xgboost", "tabpfn", "tabpfn_full"),
               rawclock: bool = True) -> dict[str, Any]:
     base = {"rules": 0.55, "xgboost": 0.65, "tabpfn": 0.66, "tabpfn_full": 0.67}
@@ -76,7 +94,7 @@ def make_lomo(models: tuple[str, ...] = ("rules", "xgboost", "tabpfn", "tabpfn_f
                       "interval": "percentile 2.5-97.5"},
         "variants": {"synced": {"dataset": dataset,
                                 "models": {m: _model_block(base[m]) for m in models},
-                                "paired": {}}},
+                                "paired": make_paired(models)}},
     }
     if rawclock:
         out["variants"]["rawclock"] = {
@@ -110,11 +128,18 @@ def make_curve(repeats: int = 3, models: tuple[str, ...] = ("rules", "xgboost", 
                         "accuracy": 0.8, "fit_seconds": 1.0, "model_cache_name": f"{model}-c",
                         "size": s,
                     })
+    paired = [
+        {"curve": c, "size": s, "n_repeats": repeats, "diff_mean": 0.01 * (i % 3 - 1),
+         "diff_std": 0.01 if repeats > 1 else None, "n_tabpfn_wins": repeats // 2, "n_ties": 0}
+        for c, sizes in (("rows", [100, 300, 1000, 3000, None]), ("matches", [1, 2, 3, 4, 5, 6]))
+        for i, s in enumerate(sizes)
+    ] if repeats and {"tabpfn", "xgboost"} <= set(models) else []
     return {
         "repeats_planned": planned,
         "sizes": {"rows": [100, 300, 1000, 3000, None], "matches": [1, 2, 3, 4, 5, 6]},
         "tabpfn_context_cap": 3000,
-        "variants": {"synced": {"models": {}, "rows": rows, "summary": []}} if rows else {},
+        "variants": {"synced": {"models": {}, "rows": rows, "summary": [],
+                                "paired_tabpfn_minus_xgboost": paired}} if rows else {},
     }
 
 
@@ -152,13 +177,18 @@ def test_every_figure_renders(tmp_path: Path) -> None:
         "results_overview": vz.results_overview_figure(lomo),
         "label_variants": vz.label_variants_figure(lomo, recall),
         "confusion": vz.confusion_figure(lomo),
+        "paired_difference": vz.paired_difference_figure(lomo, curve),
     }
     for name, fig in figs.items():
         assert isinstance(fig, Figure)
         _png_ok(fig, tmp_path, name)
-    # complete inputs: no partial footnote
-    for name in ("learning_curve", "results_overview", "label_variants", "confusion"):
-        assert "Partial results" not in vz.figure_text(figs[name]), name
+    # complete inputs: no partial footnote, and no stale wording about the 'other' clock
+    for name, fig in figs.items():
+        text = vz.figure_text(fig)
+        assert "Partial results" not in text, name
+        assert "uncorrected" not in text, name
+    for name in ("learning_curve", "results_overview", "confusion"):
+        assert "per-half-aligned event clock" in vz.figure_text(figs[name]), name
 
 
 def test_png_output_is_deterministic(tmp_path: Path) -> None:
@@ -189,7 +219,9 @@ def test_lomo_figures_handle_partial_results(tmp_path: Path, case: str) -> None:
             continue  # the synced-only figures are complete
         assert "Partial results" in text, (case, name)
     if case == "partial_folds":
-        assert "3/7 folds" in vz.figure_text(vz.results_overview_figure(lomo))
+        text = vz.figure_text(vz.results_overview_figure(lomo))
+        assert "3/7 folds" in text
+        assert "TabPFN has 3 of 7 folds done, so its scores cover fewer rows" in text
     if case == "missing_model":
         assert "TabPFN" in vz.figure_text(vz.results_overview_figure(lomo))
 
@@ -290,7 +322,8 @@ def _model_colors_in(fig: Figure) -> dict[str, set[str]]:
 def test_model_colours_are_consistent_across_figures() -> None:
     lomo, curve, recall = make_lomo(), make_curve(repeats=3), make_recall()
     figs = [vz.learning_curve_figure(curve), vz.results_overview_figure(lomo),
-            vz.label_variants_figure(lomo, recall), vz.confusion_figure(lomo)]
+            vz.label_variants_figure(lomo, recall), vz.confusion_figure(lomo),
+            vz.paired_difference_figure(lomo, curve)]
     seen: dict[str, set[str]] = {}
     for fig in figs:
         cols = _model_colors_in(fig)
@@ -439,7 +472,8 @@ def test_main_with_empty_results_dir(tmp_path: Path, capsys: pytest.CaptureFixtu
     rc = vz.main(["--results-dir", str(tmp_path / "res"), "--figures-dir", str(figs),
                   "--data-dir", str(tmp_path / "nodata")])
     assert rc == 0
-    for name in ("learning_curve", "results_overview", "label_variants", "confusion"):
+    for name in ("learning_curve", "results_overview", "label_variants", "confusion",
+                 "paired_difference"):
         assert (figs / f"{name}.png").stat().st_size > 1000
     assert "detected_events: skipped" in capsys.readouterr().out
 
@@ -459,3 +493,88 @@ def test_planned_repeats_never_below_plan() -> None:
     assert "3 of 10 planned repeats" in vz.figure_text(fig)
     fig = vz.learning_curve_figure(make_curve(repeats=10, planned=10))
     assert "Partial results" not in vz.figure_text(fig)
+
+
+# ---------------------------------------------------------------------------
+# review fixes
+# ---------------------------------------------------------------------------
+
+
+def _segments(fig: Figure, gid: str) -> list[np.ndarray]:
+    return [np.asarray(seg) for ax in fig.axes for coll in ax.collections
+            if coll.get_gid() == gid for seg in coll.get_segments()]
+
+
+def test_intervals_are_drawn_as_stored_even_if_point_is_outside() -> None:
+    lomo = make_lomo()
+    block = lomo["variants"]["synced"]["models"]["xgboost"]["candidate"]["per_class"]["pass"]
+    block["f1"], block["f1_ci95"] = 0.5, [0.6, 0.7]  # point below its interval
+    fig = vz.results_overview_figure(lomo)
+    segs = _segments(fig, "ci:xgboost:candidate:pass")
+    assert len(segs) == 1
+    assert sorted(segs[0][:, 1]) == pytest.approx([0.6, 0.7])
+    fig = vz.label_variants_figure(lomo, make_recall())
+    segs = _segments(fig, "ci:xgboost:synced:candidate:pass")
+    assert len(segs) == 1 and sorted(segs[0][:, 0]) == pytest.approx([0.6, 0.7])
+
+
+def test_label_variants_notes_name_only_shown_models() -> None:
+    lomo = make_lomo(models=("rules", "xgboost", "tabpfn"))  # no tabpfn_full anywhere
+    text = vz.figure_text(vz.label_variants_figure(lomo, make_recall()))
+    assert "no context cap" not in text
+    assert "zoomed" in text  # zoomed F1 axes say so
+
+
+def test_zoom_range() -> None:
+    assert vz._zoom_range([0.88, 0.9, 0.91]) == (0.85, 0.95)
+    lo, hi = vz._zoom_range([0.5])
+    assert lo <= 0.5 <= hi and hi - lo >= 0.1 - 1e-9
+    assert vz._zoom_range([0.0, 1.0]) == (0.0, 1.0)
+    assert vz._zoom_range([]) == (0.0, 1.0)
+
+
+def test_learning_curve_singular_and_cap_only_with_tabpfn() -> None:
+    text = vz.figure_text(vz.learning_curve_figure(make_curve(repeats=1)))
+    assert "1 repeat of 10" in text and "1 repeats" not in text
+    assert "above 3,000 rows" in text
+    no_tab = vz.figure_text(vz.learning_curve_figure(make_curve(repeats=3,
+                                                                models=("rules", "xgboost"))))
+    assert "context capped" not in no_tab
+
+
+def test_paired_difference_partial(tmp_path: Path) -> None:
+    for name, lomo, curve, expect in (
+        ("none", None, None, ["LOMO paired differences not available yet",
+                              "learning-curve paired differences not reported yet"]),
+        ("lomo_only", make_lomo(models=("rules", "xgboost", "tabpfn")), make_curve(repeats=0),
+         ["TabPFN without context cap not yet run",
+          "learning-curve paired differences not reported yet"]),
+        ("few_repeats", make_lomo(), make_curve(repeats=2), ["2 of 10 planned repeats"]),
+    ):
+        fig = vz.paired_difference_figure(lomo, curve)
+        _png_ok(fig, tmp_path, f"paired_{name}")
+        text = vz.figure_text(fig)
+        assert "Partial results" in text, name
+        for e in expect:
+            assert e in text, (name, e)
+    full = vz.figure_text(vz.paired_difference_figure(make_lomo(), make_curve(repeats=10)))
+    assert "TabPFN better" in full and "XGBoost better" in full
+    assert "−0.003" in full and "+0.002" in full  # values as stored
+    pts = vz.curve_paired_points(make_curve(repeats=3))
+    assert len(pts) == 11 and (pts["size_key"] == -1).sum() == 1
+
+
+def test_clip_caption_counts() -> None:
+    clip = _small_clip()
+    # labelled pass 2.2 + shot 2.4; detected pass 2.24 (hit) and other 2.6 (false alarm)
+    assert (clip.n_labelled, clip.n_hits, clip.n_false_alarms) == (2, 1, 1)
+    assert clip.caption.startswith("This window: 1 of 2 labelled events detected")
+    assert "1 false alarm;" in clip.caption and "picked by rule" in clip.caption
+
+
+def test_clip_gif_skips_leading_dead_ball_frames(tmp_path: Path) -> None:
+    clip = _small_clip()
+    clip.alive[:10] = False  # first 0.4 s out of play
+    assert clip.first_alive == 10
+    res = vz.make_clip_gif(clip, tmp_path / "clip.gif", settings=((5, 400),))
+    assert res.n_frames == len(range(10, clip.t.size, 5))
