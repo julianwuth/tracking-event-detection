@@ -315,11 +315,18 @@ def test_summary_table_and_files(match: MatchData, tmp_path: Path) -> None:
 # integration tests on the real cache
 # ---------------------------------------------------------------------------
 
-CACHED = [m for m in MATCH_IDS if data.is_cached(m, data.DATA_DIR)]
+def _cached_ids() -> list[str]:
+    on_disk = (
+        {p.parent.name for p in data.DATA_DIR.glob("*/meta.json")} if data.DATA_DIR.exists() else set()
+    )
+    return sorted(set(MATCH_IDS) | on_disk)
+
+
+CACHED = [m for m in _cached_ids() if data.is_cached(m, data.DATA_DIR)]
 
 
 @pytest.mark.skipif(not CACHED, reason="no match cached under data/ (run `make data`)")
-@pytest.mark.parametrize("match_id", MATCH_IDS)
+@pytest.mark.parametrize("match_id", _cached_ids())
 def test_cached_match_contract(match_id: str) -> None:
     if not data.is_cached(match_id, data.DATA_DIR):
         pytest.skip(f"{match_id} not cached")
