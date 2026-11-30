@@ -60,9 +60,12 @@ def one_hot(idx: np.ndarray) -> np.ndarray:
 class Recorder:
     """fit_predict wrapper that records every call's training rows and test rows."""
 
-    def __init__(self, kind: str = "perfect", constant: int = 1) -> None:
+    def __init__(
+        self, kind: str = "perfect", constant: int = 1, features: list[str] | None = None
+    ) -> None:
         self.kind = kind
         self.constant = constant
+        self.features = FEATURES if features is None else features
         self.calls = 0
         self.train_codes: list[set[int]] = []
         self.test_codes: list[set[int]] = []
@@ -74,7 +77,7 @@ class Recorder:
         train_codes = set(x_train["match_code"].tolist())
         test_codes = set(x_test["match_code"].tolist())
         assert not train_codes & test_codes, "test match rows seen in training"
-        assert list(x_train.columns) == FEATURES
+        assert list(x_train.columns) == self.features
         self.train_codes.append(train_codes)
         self.test_codes.append(test_codes)
         self.train_row_ids.append(frozenset(x_train["row_id"].tolist()))
@@ -166,6 +169,45 @@ def test_classification_metrics_rejects_bad_input() -> None:
         ev.classification_metrics(np.array([0, 4]), np.array([0, 1]))
     with pytest.raises(ValueError):
         ev.classification_metrics(np.array([0, 1]), np.array([0]))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [1.0, 1.7],  # would be truncated to class 1
+        [0.0, np.nan],
+        [0.0, np.inf],
+        [0.0, -0.5],
+        [-1, 1],
+        [0, 4],
+        [0.0, 4.0],
+        [True, False],
+        ["0", "1"],
+        np.array([0, "1"], dtype=object),
+    ],
+)
+def test_classification_metrics_rejects_non_integer_labels(bad: list) -> None:
+    good = np.array([0, 1])
+    with pytest.raises(ValueError):
+        ev.classification_metrics(good, np.asarray(bad))
+    with pytest.raises(ValueError):
+        ev.classification_metrics(np.asarray(bad), good)
+
+
+def test_classification_metrics_accepts_integer_dtypes_and_integral_floats() -> None:
+    y_true = np.array([0, 0, 1, 2, 3, 1])
+    y_pred = np.array([0, 1, 1, 2, 0, 1])
+    ref = ev.classification_metrics(y_true, y_pred)
+    variants = [
+        (y_true.astype(np.int32), y_pred.astype(np.uint8)),
+        (y_true.astype(float), y_pred.astype(np.float32)),
+        (pd.Series(y_true, dtype="Int64"), pd.Series(y_pred)),
+        (y_true.astype(object), list(y_pred)),
+    ]
+    for yt, yp in variants:
+        assert ev.classification_metrics(yt, yp) == ref
+    empty = ev.classification_metrics(np.array([]), np.array([]))
+    assert empty["n"] == 0 and empty["macro_f1"] == 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -606,6 +648,163 @@ def test_learning_curve_resume_from_cache(tmp_path: Path) -> None:
     parsed = [json.loads(line) for line in cache.read_text().splitlines()]
     assert len(parsed) == 8 + 4
     assert {(p["model"], p["curve"]) for p in parsed} == {("m", "matches"), ("model", "rows")}
+
+
+def run_curve(
+    curve: str,
+    table: pd.DataFrame,
+    model: Recorder,
+    cache: Path | None,
+    features: list[str] = FEATURES,
+    n_repeats: int = 3,
+) -> pd.DataFrame:
+    if curve == "matches":
+        return ev.learning_curve_by_matches(
+            table, features, model, (1, 3), n_repeats=n_repeats, cache_path=cache, model_name="m"
+        )
+    return ev.learning_curve_by_rows(
+        table, features, model, (10, None), n_repeats=n_repeats, cache_path=cache, model_name="m"
+    )
+
+
+def without_time(df: pd.DataFrame) -> pd.DataFrame:
+    return df.drop(columns="fit_seconds")
+
+
+SUBSET = ["match_code", "oracle", "row_id"]  # FEATURES without noise
+
+
+def changed_tables(table: pd.DataFrame) -> dict[str, tuple[pd.DataFrame, str, list[str]]]:
+    """name -> (changed table, model kind, feature cols) for the stale-cache tests."""
+    return {
+        "labels": (table.assign(label=0, oracle=0), "constant", FEATURES),
+        "feature_values": (table.assign(noise=table["noise"] + 1.0), "perfect", FEATURES),
+        "feature_subset": (table, "perfect", SUBSET),
+        "fewer_rows": (table.groupby("match_id").head(20).reset_index(drop=True), "perfect", FEATURES),
+    }
+
+
+@pytest.mark.parametrize("change", ["labels", "feature_values", "feature_subset", "fewer_rows"])
+@pytest.mark.parametrize("curve", ["matches", "rows"])
+def test_learning_curve_cache_misses_on_changed_table(
+    tmp_path: Path, curve: str, change: str
+) -> None:
+    table = make_table()
+    cache = tmp_path / "lc.jsonl"
+    first = Recorder("perfect")
+    ref = run_curve(curve, table, first, cache)
+    assert first.calls == 6 and (ref["macro_f1"] == 1.0).all()
+
+    changed, kind, features = changed_tables(table)[change]
+    expected = run_curve(curve, changed, Recorder(kind, features=features), None, features)
+    fresh = Recorder(kind, features=features)
+    out = run_curve(curve, changed, fresh, cache, features)
+    assert fresh.calls == 6  # every stale row is recomputed
+    pd.testing.assert_frame_equal(without_time(out), without_time(expected))
+    if change == "labels":
+        assert (out["macro_f1"] == 0.0).all()
+    if change == "fewer_rows":
+        assert (out["n_test_rows"] == 20).all()
+        assert set(out["n_train_rows"]) <= {10, 20, 60, 120}
+
+    # both tables now hit the cache, each with its own rows
+    again = Recorder(kind, features=features)
+    pd.testing.assert_frame_equal(out, run_curve(curve, changed, again, cache, features))
+    back = Recorder("perfect")
+    pd.testing.assert_frame_equal(ref, run_curve(curve, table, back, cache))
+    assert again.calls == 0 and back.calls == 0
+
+    # the file is unambiguous: each row carries its fingerprint and no key repeats
+    parsed = [json.loads(line) for line in cache.read_text().splitlines()]
+    assert len(parsed) == 12
+    keys = [ev._CurveCache.key_of(p) for p in parsed]
+    assert len(set(keys)) == 12
+    assert len({p["fingerprint"] for p in parsed}) == 2
+
+
+def test_learning_curve_cache_hits_on_shuffled_rows_and_ignores_legacy_rows(
+    tmp_path: Path,
+) -> None:
+    table = make_table()
+    cache = tmp_path / "lc.jsonl"
+    ref = run_curve("rows", table, Recorder("perfect"), cache)
+    # the fingerprint is taken on the key-sorted table: input row order does not matter
+    shuffled = Recorder("perfect")
+    out = run_curve("rows", table.sample(frac=1.0, random_state=4), shuffled, cache)
+    assert shuffled.calls == 0
+    pd.testing.assert_frame_equal(out, ref)
+    # rows written before fingerprints existed (no "fingerprint" field) are misses
+    legacy = []
+    for line in cache.read_text().splitlines():
+        row = json.loads(line)
+        del row["fingerprint"]
+        row["macro_f1"] = -1.0
+        legacy.append(json.dumps(row))
+    cache.write_text("\n".join(legacy) + "\n")
+    redo = Recorder("perfect")
+    out = run_curve("rows", table, redo, cache)
+    assert redo.calls == 6 and (out["macro_f1"] == 1.0).all()
+
+
+@pytest.mark.parametrize("curve", ["matches", "rows"])
+def test_learning_curves_integer_match_id(tmp_path: Path, curve: str) -> None:
+    table = make_table()
+    table["match_id"] = table["match_code"] + 1  # int64 ids 1..7
+    model = Recorder("perfect")
+    df = run_curve(curve, table, model, tmp_path / "lc.jsonl")
+    assert model.calls == 6 and (df["macro_f1"] == 1.0).all()
+    assert set(df["test_match"]) <= {str(i) for i in range(1, 8)}
+    for i, (_, row) in enumerate(df.iterrows()):
+        assert model.test_codes[i] == {int(row["test_match"]) - 1}
+        assert int(row["test_match"]) - 1 not in model.train_codes[i]
+    # consistent with lomo_predict on the same table
+    assert len(ev.lomo_predict(table, FEATURES, Recorder("perfect"))) == len(table)
+
+
+def test_held_out_matches_balanced() -> None:
+    ids = sorted(MATCH_IDS)
+    for seed in range(5):
+        tests = [ev._draw_test_and_order(ids, seed, r)[0] for r in range(21)]
+        for c in range(3):  # every full cycle of 7 repeats holds out each match once
+            assert sorted(tests[7 * c : 7 * (c + 1)]) == ids
+        # the training order is a permutation of the other six matches
+        for r in range(21):
+            test, order = ev._draw_test_and_order(ids, seed, r)
+            assert sorted(order) == [m for m in ids if m != test]
+
+    table = make_table()
+    a, b = Recorder("perfect"), Recorder("constant")
+    dm = ev.learning_curve_by_matches(table, FEATURES, a, (1,), n_repeats=10, model_name="a")
+    dr = ev.learning_curve_by_rows(table, FEATURES, b, (None,), n_repeats=10, model_name="b")
+    counts = dm["test_match"].value_counts()
+    assert set(counts.index) == set(MATCH_IDS)  # every match held out at least once
+    assert counts.max() <= 2
+    assert sorted(dm["test_match"].iloc[:7]) == ids
+    assert dm["test_match"].iloc[7:].nunique() == 3
+    # both curves and both models hold out the same match in each repeat
+    assert dm["test_match"].tolist() == dr["test_match"].tolist()
+    assert a.test_codes == b.test_codes
+
+
+def test_learning_curve_draws_independent_of_n_repeats_and_sizes() -> None:
+    table = make_table()
+    short, long = Recorder("perfect"), Recorder("perfect")
+    ds = ev.learning_curve_by_matches(table, FEATURES, short, (1, 3), n_repeats=3)
+    dl = ev.learning_curve_by_matches(table, FEATURES, long, (1, 3), n_repeats=10)
+    assert ds["test_match"].tolist() == dl["test_match"].iloc[:6].tolist()
+    assert short.train_row_ids == long.train_row_ids[:6]
+    only3 = Recorder("perfect")
+    ev.learning_curve_by_matches(table, FEATURES, only3, (3,), n_repeats=3)
+    assert only3.train_row_ids == short.train_row_ids[1::2]
+
+    short, long = Recorder("prior"), Recorder("perfect")
+    ds = ev.learning_curve_by_rows(table, FEATURES, short, (10, None), n_repeats=3)
+    dl = ev.learning_curve_by_rows(table, FEATURES, long, (10, None), n_repeats=10)
+    assert ds["test_match"].tolist() == dl["test_match"].iloc[:6].tolist()
+    assert short.train_row_ids == long.train_row_ids[:6]
+    only10 = Recorder("perfect")
+    ev.learning_curve_by_rows(table, FEATURES, only10, (10,), n_repeats=3)
+    assert only10.train_row_ids == short.train_row_ids[0::2]
 
 
 def test_learning_curve_rejects_bad_sizes() -> None:

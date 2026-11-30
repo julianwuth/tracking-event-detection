@@ -20,7 +20,8 @@ End-to-end matching
     (Hungarian algorithm on each cluster of mutually reachable points).
 Determinism
     Every random draw uses ``np.random.default_rng`` seeded from integers only
-    (``seed``, ``repeat``), so results are identical across runs and models.
+    (``seed``, ``repeat`` or the cycle ``repeat // n_matches`` of the balanced
+    held-out-match draw), so results are identical across runs and models.
 """
 from __future__ import annotations
 
@@ -91,6 +92,32 @@ def _prf(tp: float, fp: float, fn: float) -> tuple[float, float, float]:
     return precision, recall, f1
 
 
+def _class_indices(values: Any, name: str, k: int) -> np.ndarray:
+    """``values`` as int64 class indices in 0..k-1, or ValueError.
+
+    Integer dtypes and floats holding whole numbers are accepted; NaN,
+    non-integral floats, booleans, strings and out-of-range values are not.
+    """
+    arr = np.asarray(values).ravel()
+    if arr.dtype.kind == "O":
+        if any(isinstance(v, (str, bytes, bool, np.bool_)) for v in arr):
+            raise ValueError(f"{name} must hold integer class indices, got non-numeric values")
+        try:
+            arr = arr.astype(float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name} must hold integer class indices: {exc}") from exc
+    if arr.dtype.kind == "f":
+        if not np.isfinite(arr).all():
+            raise ValueError(f"{name} holds NaN or infinite class indices")
+        if not (arr == np.round(arr)).all():
+            raise ValueError(f"{name} holds non-integral class indices")
+    elif arr.dtype.kind not in "iu":
+        raise ValueError(f"{name} must hold integer class indices, got dtype {arr.dtype}")
+    if arr.size and (arr.min() < 0 or arr.max() >= k):
+        raise ValueError(f"{name} holds class indices outside 0..{k - 1}")
+    return arr.astype(np.int64)
+
+
 def classification_metrics(
     y_true: np.ndarray,
     y_pred: np.ndarray,
@@ -101,19 +128,19 @@ def classification_metrics(
     Returns {"per_class": {name: {"precision", "recall", "f1", "support"}},
              "macro_f1": mean F1 over all classes in class_names,
              "accuracy": float, "n": int, "confusion": [[...]]}.
-    y_true / y_pred are integer class indices into class_names.
+    y_true / y_pred are integer class indices into class_names: integer dtypes
+    or floats holding whole numbers. NaN, non-integral values (e.g. 1.7, never
+    silently truncated), non-numeric values and indices outside
+    range(len(class_names)) raise ValueError.
     ``confusion[i][j]`` counts rows of true class i predicted as class j.
     Zero denominators give 0 (a class absent from truth and predictions has F1 = 0).
     An empty input gives accuracy 0 and every F1 0.
     """
-    yt = np.asarray(y_true).astype(np.int64).ravel()
-    yp = np.asarray(y_pred).astype(np.int64).ravel()
+    k = len(class_names)
+    yt = _class_indices(y_true, "y_true", k)
+    yp = _class_indices(y_pred, "y_pred", k)
     if yt.shape != yp.shape:
         raise ValueError(f"y_true and y_pred differ in length: {yt.shape} vs {yp.shape}")
-    k = len(class_names)
-    for name, arr in (("y_true", yt), ("y_pred", yp)):
-        if arr.size and (arr.min() < 0 or arr.max() >= k):
-            raise ValueError(f"{name} holds class indices outside 0..{k - 1}")
     confusion = np.bincount(yt * k + yp, minlength=k * k).reshape(k, k)
     per_class: dict[str, dict[str, float]] = {}
     for i, name in enumerate(class_names):
@@ -514,16 +541,29 @@ def lomo_predict(
 # ---------------------------------------------------------------------------
 
 
+_TEST_DRAW_STREAM = 2  # seed-sequence tag of the held-out-match permutations
+_ROW_DRAW_STREAM = 1  # seed-sequence tag of the by-rows pool permutation
+
+
 def _draw_test_and_order(sorted_ids: list[str], seed: int, repeat: int) -> tuple[str, list[str]]:
     """Test match and a random order of the remaining matches for one repeat.
 
-    Depends only on (seed, repeat) and the sorted match list, so both curves and
-    every model see the same test match in a given repeat.
+    Held-out matches are balanced: with n matches, cycle ``c = repeat // n`` is
+    one seeded permutation of ``sorted_ids`` (``default_rng([seed, c, 2])``) and
+    repeat r holds out entry ``r % n`` of its cycle's permutation. So repeats
+    0..n-1 hold out every match exactly once, and each further full cycle does
+    the same in a fresh order. The order of the remaining matches comes from
+    ``default_rng([seed, repeat])``. Both depend only on (seed, repeat) and the
+    sorted match list, never on n_repeats, so both curves and every model see the
+    same split in a given repeat.
     """
-    rng = np.random.default_rng([int(seed), int(repeat)])
-    test = sorted_ids[int(rng.integers(len(sorted_ids)))]
+    n = len(sorted_ids)
+    cycle, pos = divmod(int(repeat), n)
+    cycle_perm = np.random.default_rng([int(seed), cycle, _TEST_DRAW_STREAM]).permutation(n)
+    test = sorted_ids[int(cycle_perm[pos])]
     rest = [m for m in sorted_ids if m != test]
-    order = [rest[i] for i in rng.permutation(len(rest))]
+    order_rng = np.random.default_rng([int(seed), int(repeat)])
+    order = [rest[i] for i in order_rng.permutation(len(rest))]
     return test, order
 
 
@@ -546,7 +586,15 @@ def _size_key(value: Any) -> int | None:
 
 
 class _CurveCache:
-    """Append-only JSON-lines cache of finished learning-curve rows."""
+    """Append-only JSON-lines cache of finished learning-curve rows.
+
+    Rows are keyed by (model, curve, seed, repeat, size, fingerprint), where
+    ``fingerprint`` is the content hash of the key, label and feature columns of
+    the (key-sorted) table the row was computed on. A lookup with the current
+    table's fingerprint never returns a row computed on other data; rows from
+    other tables (or legacy rows without a fingerprint, keyed with None) stay in
+    the file under their own key, so no key ever maps to two different tables.
+    """
 
     def __init__(self, path: Path | None) -> None:
         self.path = Path(path) if path is not None else None
@@ -575,7 +623,14 @@ class _CurveCache:
         size = row["n_train_matches"] if row["curve"] == "matches" else row[
             "n_train_rows_requested"
         ]
-        return (row["model"], row["curve"], int(row["seed"]), int(row["repeat"]), _size_key(size))
+        return (
+            row["model"],
+            row["curve"],
+            int(row["seed"]),
+            int(row["repeat"]),
+            _size_key(size),
+            row.get("fingerprint"),
+        )
 
     def get(self, key: tuple[Any, ...]) -> dict[str, Any] | None:
         return self.rows.get(key)
@@ -605,8 +660,9 @@ def _score_row(
     fit_predict: FitPredict,
     label_col: str,
 ) -> dict[str, Any]:
-    assert test_match not in set(train["match_id"]), "test match leaked into training"
-    assert (test["match_id"] == test_match).all()
+    # compare on the string form, as the draws do, so integer match ids work too
+    assert test_match not in set(train["match_id"].astype(str)), "test match leaked into training"
+    assert (test["match_id"].astype(str) == test_match).all()
     proba, seconds = _fit_predict_timed(fit_predict, train, test, feature_cols, label_col)
     metrics = classification_metrics(test[label_col].to_numpy(), proba.argmax(axis=1))
     row: dict[str, Any] = {
@@ -638,6 +694,19 @@ def _rows_to_frame(rows: list[dict[str, Any]]) -> pd.DataFrame:
     return df
 
 
+def _curve_fingerprint(
+    tab: pd.DataFrame, feature_cols: Sequence[str], label_col: str, cache_path: Path | None
+) -> str:
+    """Fingerprint of the canonical table for the learning-curve cache ("" without a cache).
+
+    Covers the key, label and feature columns (names and values, in canonical row
+    order), so changed labels, feature values, feature subset or rows all change it.
+    """
+    if cache_path is None:
+        return ""
+    return _fingerprint(tab, [*KEY_COLUMNS, label_col, *feature_cols])
+
+
 def _check_cached(row: dict[str, Any], test_match: str) -> dict[str, Any]:
     if row["test_match"] != test_match:
         raise ValueError(
@@ -661,14 +730,24 @@ def learning_curve_by_matches(
 ) -> pd.DataFrame:
     """Macro F1 against number of training matches.
 
-    For each repeat: draw one test match and a random order of the remaining
-    matches; train on the first k of that order for each k (nested subsets), test
-    on the held-out match. The draws depend only on (seed, repeat) and the sorted
-    match ids, so every model sees identical splits (and the same test match as
-    learning_curve_by_rows in that repeat). Returns one row per (repeat, k) with the
-    columns of LEARNING_CURVE_COLUMNS (curve = "matches", n_train_rows_requested = NA).
+    For each repeat: pick the held-out test match and a random order of the
+    remaining matches; train on the first k of that order for each k (nested
+    subsets), test on the held-out match. Held-out matches are balanced: a
+    permutation of the sorted match ids seeded from ``seed`` (a fresh one per full
+    cycle of n_matches repeats) assigns them, so with 7 matches repeats 0-6 hold
+    out each match exactly once and repeats 7-9 three distinct matches. The order
+    of the training matches is seeded from (seed, repeat). Neither depends on
+    n_repeats, the requested sizes or the input row order, so every model sees
+    identical splits (and the same test match as learning_curve_by_rows in that
+    repeat). Match ids are compared as strings. Returns one row per (repeat, k)
+    with the columns of LEARNING_CURVE_COLUMNS (curve = "matches",
+    n_train_rows_requested = NA).
     If cache_path (a .jsonl file) is given, each finished row is appended there at
-    once and rows already present for (model, curve, seed, repeat, k) are skipped.
+    once, tagged with a content fingerprint of the table's key, label and feature
+    columns; rows already present for (model, curve, seed, repeat, k) *and the
+    current fingerprint* are skipped. Rows computed on a different table (changed
+    labels, feature values, feature subset or rows) are never returned: they are
+    cache misses and get recomputed.
     """
     tab = _canonical(table)
     sorted_ids = sorted(tab["match_id"].astype(str).unique())
@@ -676,13 +755,14 @@ def learning_curve_by_matches(
     if any(k < 1 or k > len(sorted_ids) - 1 for k in ks):
         raise ValueError(f"n_train_matches must lie in 1..{len(sorted_ids) - 1}, got {ks}")
     match_str = tab["match_id"].astype(str)
+    fingerprint = _curve_fingerprint(tab, feature_cols, label_col, cache_path)
     cache = _CurveCache(cache_path)
     rows: list[dict[str, Any]] = []
     for repeat in range(int(n_repeats)):
         test_match, order = _draw_test_and_order(sorted_ids, seed, repeat)
         test = tab.loc[(match_str == test_match).to_numpy()]
         for k in ks:
-            key = (model_name, "matches", int(seed), repeat, k)
+            key = (model_name, "matches", int(seed), repeat, k, fingerprint)
             cached = cache.get(key)
             if cached is not None:
                 rows.append(_check_cached(cached, test_match))
@@ -704,6 +784,7 @@ def learning_curve_by_matches(
                 fit_predict=fit_predict,
                 label_col=label_col,
             )
+            row["fingerprint"] = fingerprint
             cache.add(row)
             rows.append(row)
     return _rows_to_frame(rows)
@@ -722,15 +803,18 @@ def learning_curve_by_rows(
 ) -> pd.DataFrame:
     """Macro F1 against number of training rows (None = all rows of the 6 training matches).
 
-    For each repeat: draw one test match (the same as learning_curve_by_matches in
-    that repeat); sample n rows uniformly at random without replacement and without
-    stratification from the pooled rows of the other matches. Samples are nested
-    (the first n rows of one random permutation of the key-sorted pool), so the
-    100-row sample is a subset of the 300-row sample, and identical across models.
+    For each repeat: hold out the same test match as learning_curve_by_matches in
+    that repeat (balanced over matches, see there); sample n rows uniformly at
+    random without replacement and without stratification from the pooled rows of
+    the other matches. Samples are nested (the first n rows of one permutation of
+    the key-sorted pool, seeded from (seed, repeat)), so the 100-row sample is a
+    subset of the 300-row sample, and identical across models, independent of
+    n_repeats, the requested sizes and the input row order.
     Sizes above the pool are clipped to the pool (n_train_rows holds the actual
     count, n_train_rows_requested the request; NA for None). Same output columns
-    and caching behaviour as learning_curve_by_matches (curve = "rows",
-    n_train_matches = number of pooled training matches).
+    and caching behaviour (including the content fingerprint) as
+    learning_curve_by_matches (curve = "rows", n_train_matches = number of pooled
+    training matches).
     """
     tab = _canonical(table)
     sorted_ids = sorted(tab["match_id"].astype(str).unique())
@@ -738,6 +822,7 @@ def learning_curve_by_rows(
     if any(n is not None and n < 1 for n in sizes):
         raise ValueError(f"n_train_rows must be positive or None, got {sizes}")
     match_str = tab["match_id"].astype(str)
+    fingerprint = _curve_fingerprint(tab, feature_cols, label_col, cache_path)
     cache = _CurveCache(cache_path)
     rows: list[dict[str, Any]] = []
     for repeat in range(int(n_repeats)):
@@ -745,9 +830,11 @@ def learning_curve_by_rows(
         test_mask = (match_str == test_match).to_numpy()
         test = tab.loc[test_mask]
         pool_pos = np.flatnonzero(~test_mask)  # key-sorted, so independent of input order
-        perm = np.random.default_rng([int(seed), int(repeat), 1]).permutation(pool_pos.size)
+        perm = np.random.default_rng([int(seed), int(repeat), _ROW_DRAW_STREAM]).permutation(
+            pool_pos.size
+        )
         for n in sizes:
-            key = (model_name, "rows", int(seed), repeat, n)
+            key = (model_name, "rows", int(seed), repeat, n, fingerprint)
             cached = cache.get(key)
             if cached is not None:
                 rows.append(_check_cached(cached, test_match))
@@ -768,6 +855,7 @@ def learning_curve_by_rows(
                 fit_predict=fit_predict,
                 label_col=label_col,
             )
+            row["fingerprint"] = fingerprint
             cache.add(row)
             rows.append(row)
     return _rows_to_frame(rows)
