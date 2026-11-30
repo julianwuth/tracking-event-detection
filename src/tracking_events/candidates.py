@@ -61,7 +61,7 @@ class CandidateConfig:
 
     smooth_window_s: float = 0.12
     accel_window_s: float = 0.2
-    accel_threshold: float = 15.0  # m/s^2 over accel_window_s (= 3 m/s impulse at 0.2 s)
+    accel_threshold: float = 10.0  # m/s^2 over accel_window_s (= 2 m/s impulse at 0.2 s)
     direction_change_deg: float = 30.0
     min_speed: float = 2.0  # m/s, both sides, for the direction rule
     max_player_dist_m: float = 2.0

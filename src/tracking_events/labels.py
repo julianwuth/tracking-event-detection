@@ -145,28 +145,15 @@ def _nearest_abs_dt(
     return out
 
 
-def _hit_counts_by_offset(
-    cand_t: np.ndarray, ev_t: np.ndarray, grid: np.ndarray, tolerance_s: float
-) -> np.ndarray:
-    """Number of events with a candidate within tolerance_s after shifting events by each offset."""
-    ct = np.sort(cand_t)
-    if ct.size == 0 or ev_t.size == 0:
-        return np.zeros(grid.size, dtype=np.int64)
-    shifted = ev_t[None, :] + grid[:, None]
-    lo = np.searchsorted(ct, shifted - tolerance_s - _EPS_T, side="left")
-    hi = np.searchsorted(ct, shifted + tolerance_s + _EPS_T, side="right")
-    return (hi > lo).sum(axis=1)
-
-
-def _best_offset(counts: np.ndarray, grid: np.ndarray) -> float:
-    """Offset with the most hits; ties go to the smallest |offset|, then the negative one."""
+def _best_offset(counts: np.ndarray, grid: np.ndarray, prefer: float = 0.0) -> float:
+    """Offset with the most hits; ties go to the offset closest to ``prefer``, then the lower."""
     best = counts.max()
     tied = grid[counts == best]
-    order = np.lexsort((tied, np.abs(tied)))
+    order = np.lexsort((tied, np.abs(tied - prefer)))
     return float(tied[order[0]])
 
 
-def _offset_counts(
+def _offset_hits(
     candidates: pd.DataFrame,
     ev: pd.DataFrame,
     grid: np.ndarray,
@@ -174,16 +161,20 @@ def _offset_counts(
     match: MatchData | None,
     player_dist_m: float,
 ) -> np.ndarray:
-    """Hits per grid offset for the events of ONE period (see ``estimate_time_offsets``)."""
+    """Bool matrix (n_events, n_grid) for the events of ONE period: is there a candidate
+    within tolerance_s of the event's raw time + offset (player-aware if match is given)."""
     t_col = "t_raw" if "t_raw" in ev.columns else "t"
     et = ev[t_col].to_numpy(dtype=np.float64)
     order = np.argsort(candidates["t"].to_numpy(dtype=np.float64), kind="mergesort")
     ct = candidates["t"].to_numpy(dtype=np.float64)[order]
+    hits = np.zeros((et.size, grid.size), dtype=bool)
+    if ct.size == 0 or et.size == 0:
+        return hits
     if match is None:
-        return _hit_counts_by_offset(ct, et, grid, tolerance_s)
-    counts = np.zeros(grid.size, dtype=np.int64)
-    if ct.size == 0:
-        return counts
+        shifted = et[:, None] + grid[None, :]
+        lo = np.searchsorted(ct, shifted - tolerance_s - _EPS_T, side="left")
+        hi = np.searchsorted(ct, shifted + tolerance_s + _EPS_T, side="right")
+        return hi > lo
     cf = candidates["frame_idx"].to_numpy(dtype=np.int64)[order]
     ball = match.frames[["ball_x", "ball_y"]].to_numpy(dtype=np.float64)
     col = {pid: i for i, pid in enumerate(match.player_ids)}
@@ -203,8 +194,8 @@ def _offset_counts(
             if times.size == 0:
                 continue
         shifted = et[i] + grid
-        counts += (np.abs(times[None, :] - shifted[:, None]) <= tolerance_s + _EPS_T).any(axis=1)
-    return counts
+        hits[i] = (np.abs(times[None, :] - shifted[:, None]) <= tolerance_s + _EPS_T).any(axis=1)
+    return hits
 
 
 def estimate_time_offsets(
@@ -241,12 +232,89 @@ def estimate_time_offsets(
     for p in periods:
         cp = candidates[candidates["period_id"] == p]
         ep = ev[ev["period_id"] == p]
-        counts = _offset_counts(cp, ep, grid, tolerance_s, match, player_dist_m)
+        counts = _offset_hits(cp, ep, grid, tolerance_s, match, player_dist_m).sum(axis=0)
         total += counts
         out[p] = _best_offset(counts, grid) if len(ep) and counts.max() > 0 else 0.0
     if not per_period:
         o = _best_offset(total, grid) if total.max() > 0 else 0.0
         out = {p: o for p in periods}
+    return out
+
+
+# A slowly varying offset: per period, (knot times on the raw event clock, offsets at the
+# knots); the offset at time t is the linear interpolation, constant beyond the end knots.
+LocalOffsets = dict[int, tuple[np.ndarray, np.ndarray]]
+OffsetSpec = Mapping[int, "float | tuple[np.ndarray, np.ndarray]"]
+
+
+def estimate_local_offsets(
+    candidates: pd.DataFrame,
+    events: pd.DataFrame,
+    tolerance_s: float = TOLERANCE_S,
+    half_window_s: float = 300.0,
+    step_s: float = 60.0,
+    grid: np.ndarray | None = None,
+    event_class: str = "pass",
+    match: MatchData | None = None,
+    player_dist_m: float = 2.0,
+    median_knots: int = 3,
+) -> LocalOffsets:
+    """Slowly varying label-clock offset per period (piecewise linear in time).
+
+    Knots every ``step_s`` seconds of the raw event clock. At each knot the offset is chosen
+    as in ``estimate_time_offsets`` but only from the ``event_class`` events within
+    ``half_window_s`` of the knot (ties go to the constant per-period offset); the knot
+    values are then smoothed with a running median over ``median_knots`` knots. The result
+    is a smooth correction of the label clock, never a per-event move.
+    """
+    grid = OFFSET_GRID_S if grid is None else np.asarray(grid, dtype=np.float64)
+    ev = _class_events(events, event_class)
+    t_col = "t_raw" if "t_raw" in ev.columns else "t"
+    out: LocalOffsets = {}
+    periods = sorted(
+        {int(p) for p in candidates["period_id"].unique()} | {int(p) for p in ev["period_id"]}
+    )
+    for p in periods:
+        cp = candidates[candidates["period_id"] == p]
+        ep = ev[ev["period_id"] == p]
+        if len(ep) == 0:
+            out[p] = (np.array([0.0]), np.array([0.0]))
+            continue
+        hits = _offset_hits(cp, ep, grid, tolerance_s, match, player_dist_m)
+        counts = hits.sum(axis=0)
+        const = _best_offset(counts, grid) if counts.max() > 0 else 0.0
+        et = ep[t_col].to_numpy(dtype=np.float64)
+        knots = np.arange(0.0, max(float(et.max()), 0.0) + step_s, step_s)
+        vals = np.full(knots.size, const)
+        for k, kt in enumerate(knots):
+            sel = np.abs(et - kt) <= half_window_s
+            c = hits[sel].sum(axis=0)
+            if sel.any() and c.max() > 0:
+                vals[k] = _best_offset(c, grid, prefer=const)
+        if median_knots > 1 and vals.size >= median_knots:
+            from scipy.ndimage import median_filter
+
+            vals = median_filter(vals, size=median_knots, mode="nearest")
+        out[p] = (knots, vals.astype(np.float64))
+    return out
+
+
+def offset_at(offsets: OffsetSpec | None, period_id: np.ndarray, t_raw: np.ndarray) -> np.ndarray:
+    """Offset (seconds) for each (period, raw time): constant or piecewise linear per period."""
+    period_id = np.asarray(period_id)
+    t_raw = np.asarray(t_raw, dtype=np.float64)
+    out = np.zeros(t_raw.shape, dtype=np.float64)
+    if not offsets:
+        return out
+    for p, spec in offsets.items():
+        sel = period_id == p
+        if not sel.any():
+            continue
+        if isinstance(spec, tuple):
+            knots, vals = (np.asarray(x, dtype=np.float64) for x in spec)
+            out[sel] = np.interp(t_raw[sel], knots, vals)
+        else:
+            out[sel] = float(spec)
     return out
 
 
@@ -272,16 +340,16 @@ def offset_profile(
     for p in sorted(int(x) for x in ev["period_id"].unique()):
         cp = candidates[candidates["period_id"] == p]
         ep = ev[ev["period_id"] == p]
+        hits = _offset_hits(cp, ep, grid, tolerance_s, match, player_dist_m)
         chunk = np.floor(np.maximum(ep[t_col].to_numpy(dtype=np.float64), 0.0) / chunk_s)
         for c in np.unique(chunk):
-            sel = ep[chunk == c]
-            counts = _offset_counts(cp, sel, grid, tolerance_s, match, player_dist_m)
+            counts = hits[chunk == c].sum(axis=0)
             rows.append(
                 {
                     "period_id": p,
                     "chunk": int(c),
                     "t_start": float(c * chunk_s),
-                    "n_events": len(sel),
+                    "n_events": int((chunk == c).sum()),
                     "best_offset_s": _best_offset(counts, grid),
                     "n_hits": int(counts.max()),
                 }
@@ -303,17 +371,19 @@ def _class_events(events: pd.DataFrame, event_class: str) -> pd.DataFrame:
 def labelled_events(
     events: pd.DataFrame,
     match_id: str,
-    offsets: Mapping[int, float] | None = None,
+    offsets: OffsetSpec | None = None,
     frames: pd.DataFrame | None = None,
     merge_within_s: float = 1.0 / FPS,
 ) -> pd.DataFrame:
     """Events that count for scoring, on the tracking clock.
 
-    Keeps events whose class (``event_classes``) is not None. ``offsets`` (period ->
-    seconds, from ``estimate_time_offsets``) is added to ``t``; the raw time is kept in
-    ``t_raw``. ``frame_idx`` is recomputed as the nearest frame of the same period for the
-    shifted time (clamped to the period's frame range) when ``frames`` is given; without
-    ``frames`` it is shifted by ``round(offset * FPS)`` frames.
+    Keeps events whose class (``event_classes``) is not None. ``offsets`` is added to ``t``:
+    per period either a constant (``estimate_time_offsets``) or (knots, values) of a slowly
+    varying offset (``estimate_local_offsets``), evaluated at the raw time; the raw time is
+    kept in ``t_raw``. When ``frames`` is given, events whose raw time lies outside their
+    period's frame range (more than half a frame) are dropped, and ``frame_idx`` is
+    recomputed as the nearest frame of the same period for the shifted time (clamped to the
+    period's frame range); without ``frames`` it is shifted by ``round(offset * FPS)``.
 
     On-ball events of the same period whose raw times differ by at most
     ``merge_within_s`` (default one frame) describe one touch and are merged into a single
@@ -329,12 +399,12 @@ def labelled_events(
     ev["label_name"] = cls[cls.notna()]
     ev = ev.sort_values(["period_id", "t", "event_id"], kind="mergesort").reset_index(drop=True)
     ev["t_raw"] = ev["t"].astype(np.float64)
+    if frames is not None:
+        ev = ev.loc[_inside_frames(ev, frames)].reset_index(drop=True)
     ev["merged_event_ids"] = ""
     ev = _merge_cotimed(ev, merge_within_s)
 
-    off = np.array(
-        [float((offsets or {}).get(int(p), 0.0)) for p in ev["period_id"]], dtype=np.float64
-    )
+    off = offset_at(offsets, ev["period_id"].to_numpy(), ev["t_raw"].to_numpy())
     ev["t"] = ev["t_raw"].to_numpy() + off
     if frames is not None:
         from tracking_events.data import nearest_frame_idx
@@ -354,6 +424,17 @@ def labelled_events(
             ev[col] = None
     ev = ev.sort_values(["period_id", "t", "event_id"], kind="mergesort").reset_index(drop=True)
     return ev[list(_LABELLED_COLUMNS)]
+
+
+def _inside_frames(ev: pd.DataFrame, frames: pd.DataFrame) -> np.ndarray:
+    """Mask: raw event time within its period's frame range (half a frame of slack)."""
+    rng = frames.groupby("period_id")["t"].agg(["min", "max"])
+    half = 0.5 / FPS
+    t_min = ev["period_id"].map(rng["min"]).to_numpy(dtype=np.float64)
+    t_max = ev["period_id"].map(rng["max"]).to_numpy(dtype=np.float64)
+    t = ev["t_raw"].to_numpy(dtype=np.float64)
+    with np.errstate(invalid="ignore"):
+        return (t >= t_min - half) & (t <= t_max + half)
 
 
 def _merge_cotimed(ev: pd.DataFrame, merge_within_s: float) -> pd.DataFrame:
