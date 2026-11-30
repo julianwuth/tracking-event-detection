@@ -15,10 +15,11 @@ Overview
     the ball at that candidate). This uses labels only to fix the label clock; it never
     becomes a model input. ``estimate_local_offsets`` (slowly varying, piecewise linear)
     and ``offset_profile`` (per 10-15 min block) are stability diagnostics.
-``snap_event_times``
-    Diagnostic only, NOT used by the default pipeline: moves each event to the kick /
-    touch of its own player found in the tracking. It is a per-event move of the label
-    clock, so recall measured against snapped events is reported separately.
+``synchronise_events``
+    Per-event synchronisation for the "synced" label variant: each pass and shot is moved
+    onto the kick of its own player found in the tracking (never onto a candidate; this
+    module does not import the candidate detector). Used for the primary dataset; the
+    "rawclock" variant keeps the aligned clock.
 ``labelled_events``
     Scoring events on the tracking clock (offsets applied), one row per physical touch:
     on-ball events of the same period that lie within one frame of each other
@@ -43,7 +44,6 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
-from tracking_events.candidates import CandidateConfig, ball_kinematics
 from tracking_events.schema import (
     CLASS_NAMES,
     CLASS_TO_INT,
@@ -103,6 +103,9 @@ _LABELLED_COLUMNS = (
     "period_id",
     "t",
     "t_raw",
+    "t_aligned",
+    "sync_shift_s",
+    "synced",
     "frame_idx",
     "event_type",
     "label_name",
@@ -398,8 +401,11 @@ def labelled_events(
     event on equal class); the ids of the absorbed events go to ``merged_event_ids``
     (comma-separated, "" if none). Pass ``merge_within_s=-1`` to disable merging.
 
-    Columns: match_id, event_id, period_id, t, t_raw, frame_idx, event_type, label_name,
-    team, player_id, set_piece_type, merged_event_ids. Sorted by (period_id, t).
+    Columns: match_id, event_id, period_id, t, t_raw, t_aligned (= t here), sync_shift_s
+    (0.0), synced (False), frame_idx, event_type, label_name, team, player_id,
+    set_piece_type, merged_event_ids. Sorted by (period_id, t). ``synchronise_events``
+    can then move passes and shots onto their kicks; merging happens here, before that,
+    on the raw clock, and never after it.
     """
     cls = event_classes(events)
     ev = events.loc[cls.notna()].copy()
@@ -426,6 +432,9 @@ def labelled_events(
         shift = np.round(off * FPS).astype(np.int64)
         ev["frame_idx"] = np.maximum(ev["frame_idx"].to_numpy(dtype=np.int64) + shift, 0)
     ev["match_id"] = match_id
+    ev["t_aligned"] = ev["t"].to_numpy(dtype=np.float64)
+    ev["sync_shift_s"] = 0.0
+    ev["synced"] = False
     for col in ("team", "player_id", "set_piece_type"):
         if col not in ev.columns:
             ev[col] = None
@@ -477,79 +486,216 @@ def _merge_cotimed(ev: pd.DataFrame, merge_within_s: float) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 
-def snap_event_times(
-    events: pd.DataFrame,
-    match: MatchData,
-    window_s: float = 2.0,
-    contact_dist_m: float = 1.8,
-    kick_min_speed: float = 5.0,
-    leave_dist_m: float = 2.5,
-    leave_after_s: float = 0.6,
-    config: CandidateConfig | None = None,
-) -> pd.DataFrame:
-    """Move each event to the tracking moment where its own player touches the ball.
+# Kick rule of the per-event synchronisation. Deliberately independent of the candidate
+# detector (candidates.CandidateConfig): its own smoothing, impulse and thresholds, and it
+# needs the event's own player at the ball.
+SYNC_WINDOW_S = 3.0  # search kicks within +- this of the aligned event time (same period)
+SYNC_SMOOTH_S = 0.12  # centred moving average of ball x-y
+SYNC_IMPULSE_WINDOW_S = 0.2  # mean ball velocity before / after a frame over this window
+SYNC_CONTACT_DIST_M = 1.8  # the event's player is within this x-y distance of the ball
+SYNC_KICK_MIN_SPEED = 5.0  # m/s, mean ball speed over the impulse window after the kick
+SYNC_LEAVE_AFTER_S = 0.6  # ... and this long after the kick the ball is ...
+SYNC_LEAVE_DIST_M = 2.5  # ... at least this much further from the player than at the kick
+SYNC_KICK_SEPARATION_S = 0.2  # one kick per player within +- this (strongest impulse)
+SYNC_COLLISION_S = 0.08  # two events of different players on one kick if within this
 
-    Optional label-clock refinement for the per-event timestamp noise that a constant
-    offset cannot remove. ``events`` is the output of ``labelled_events`` (already aligned).
-    For every event whose ``player_id`` is tracked, the frames of the same period within
-    ``window_s`` of its time are searched for a touch by that player:
+_SYNC_CLASSES = ("pass", "shot")
 
-    * pass / shot: the player is within ``contact_dist_m`` of the (smoothed) ball, the ball
-      leaves at ``kick_min_speed`` or more, and ``leave_after_s`` later it is at least
-      ``leave_dist_m`` further from the player (the kick);
-    * other: the player is within ``contact_dist_m`` of the ball.
 
-    Among the qualifying frames the one with the largest ball impulse (``accel``) wins.
-    Events without a tracked player (e.g. ``TacklingGame`` duels) or without a qualifying
-    frame keep their time. Labels only: candidates are not read. Returns a copy with
-    ``t``/``frame_idx`` moved and the added columns ``t_aligned`` (time before snapping),
-    ``snapped`` (bool) and ``snap_dt`` (t - t_aligned).
+def _local_mean(a: np.ndarray, w: int) -> np.ndarray:
+    """Centred moving average over w rows, nearest-value edges, exactly local."""
+    if w <= 1:
+        return a
+    left, right = (w - 1) // 2, w // 2
+    padded = np.concatenate([np.repeat(a[:1], left, axis=0), a, np.repeat(a[-1:], right, axis=0)])
+    return np.lib.stride_tricks.sliding_window_view(padded, w, axis=0).mean(axis=-1)
+
+
+def _sync_ball_kinematics(match: MatchData) -> dict[str, np.ndarray]:
+    """Per frame, period by period: smoothed ball x-y, speed after, impulse (m/s)."""
+    fr = match.frames
+    ball = fr[["ball_x", "ball_y"]].to_numpy(dtype=np.float64)
+    period = fr["period_id"].to_numpy()
+    n = len(fr)
+    xy = np.full((n, 2), np.nan)
+    speed_after = np.zeros(n)
+    impulse = np.zeros(n)
+    w = max(round(SYNC_SMOOTH_S * FPS), 1)
+    k = max(round(SYNC_IMPULSE_WINDOW_S * FPS), 1)
+    for p in pd.unique(period):
+        rows = np.flatnonzero(period == p)
+        s, e = int(rows[0]), int(rows[-1]) + 1
+        b = ball[s:e]
+        ok = np.isfinite(b).all(axis=1)
+        if not ok.any():
+            continue
+        idx = np.where(ok, np.arange(b.shape[0]), -1)
+        idx = np.maximum.accumulate(idx)
+        idx[idx < 0] = int(np.flatnonzero(ok)[0])
+        sm = _local_mean(b[idx], w)
+        before = np.vstack([np.repeat(sm[:1], k, axis=0), sm[:-k]]) if sm.shape[0] > k else sm
+        after = np.vstack([sm[k:], np.repeat(sm[-1:], k, axis=0)]) if sm.shape[0] > k else sm
+        v_b = (sm - before) * FPS / k
+        v_a = (after - sm) * FPS / k
+        xy[s:e] = np.where(ok[:, None], sm, np.nan)
+        speed_after[s:e] = np.hypot(v_a[:, 0], v_a[:, 1])
+        impulse[s:e] = np.hypot(*(v_a - v_b).T)
+    return {"xy": xy, "speed_after": speed_after, "impulse": impulse, "period": period}
+
+
+def _player_kicks(match: MatchData, kin: dict[str, np.ndarray], pc: int) -> np.ndarray:
+    """Frames at which player column pc kicks the ball (see the SYNC_* constants)."""
+    from scipy.ndimage import maximum_filter1d
+
+    xy, period = kin["xy"], kin["period"]
+    pxy = match.player_xy[:, pc].astype(np.float64)
+    d = np.hypot(pxy[:, 0] - xy[:, 0], pxy[:, 1] - xy[:, 1])
+    lag = max(round(SYNC_LEAVE_AFTER_S * FPS), 1)
+    n = d.size
+    later = np.minimum(np.arange(n) + lag, n - 1)
+    same_period = period[later] == period
+    with np.errstate(invalid="ignore"):
+        qual = (
+            (d <= SYNC_CONTACT_DIST_M)
+            & (kin["speed_after"] >= SYNC_KICK_MIN_SPEED)
+            & same_period
+            & (d[later] >= d + SYNC_LEAVE_DIST_M)
+        )
+    qual &= np.isfinite(d) & np.isfinite(d[later])
+    if not qual.any():
+        return np.zeros(0, dtype=np.int64)
+    # one kick per separation window: the qualifying frame with the strongest impulse
+    # (ties -> earliest), computed per period so that nothing crosses a boundary
+    r = max(round(SYNC_KICK_SEPARATION_S * FPS), 1)
+    score = np.where(qual, kin["impulse"], -1.0)
+    out = []
+    for p in pd.unique(period):
+        rows = np.flatnonzero(period == p)
+        s, e = int(rows[0]), int(rows[-1]) + 1
+        sc = score[s:e]
+        # strictly unique keys: impulse rank with the earlier frame first on ties
+        order = np.lexsort((np.arange(sc.size), -sc))
+        key = np.empty(sc.size)
+        key[order] = np.arange(sc.size, 0, -1, dtype=np.float64)
+        key[sc < 0] = -1.0
+        mx = maximum_filter1d(key, size=2 * r + 1, mode="constant", cval=-1.0)
+        out.append(s + np.flatnonzero((key >= 0) & (key == mx)))
+    return np.concatenate(out).astype(np.int64)
+
+
+def _align_in_order(ev_t: np.ndarray, kick_t: np.ndarray, window: float) -> list[int]:
+    """Order-preserving one-to-one assignment of events to kicks (both sorted by time).
+
+    Maximises the number of assigned events with |kick - event| <= window, then minimises
+    the total |shift| (0.1 ms grid). Returns, per event, the kick position or -1.
     """
-    kin = ball_kinematics(match, config)
-    bxy = kin[["x", "y"]].to_numpy(dtype=np.float64)
-    accel = np.nan_to_num(kin["accel"].to_numpy(dtype=np.float64), nan=-1.0)
-    speed_after = np.nan_to_num(kin["speed_after"].to_numpy(dtype=np.float64), nan=0.0)
-    ok = kin["ok"].to_numpy(dtype=bool)
-    f_period = kin["period_id"].to_numpy()
-    f_t = kin["t"].to_numpy(dtype=np.float64)
-    bounds = {
-        int(p): (int(np.flatnonzero(f_period == p)[0]), int(np.flatnonzero(f_period == p)[-1]))
-        for p in np.unique(f_period)
-    }
-    col = {pid: i for i, pid in enumerate(match.player_ids)}
-    w = round(window_s * FPS)
-    lag = max(round(leave_after_s * FPS), 1)
+    n, m = ev_t.size, kick_t.size
+    if n == 0 or m == 0:
+        return [-1] * n
+    cost = np.round(np.abs(ev_t[:, None] - kick_t[None, :]) * 1e4).astype(np.int64)
+    ok = np.abs(ev_t[:, None] - kick_t[None, :]) <= window + _EPS_T
+    # score = (count, -cost) packed into one integer: count dominates
+    big = int(cost.max()) * n + 1
+    f = np.zeros((n + 1, m + 1), dtype=np.int64)
+    move = np.zeros((n + 1, m + 1), dtype=np.int8)  # 0 skip event, 1 skip kick, 2 pair
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            best, mv = f[i - 1, j], 0
+            if f[i, j - 1] > best:
+                best, mv = f[i, j - 1], 1
+            if ok[i - 1, j - 1]:
+                cand = f[i - 1, j - 1] + big - cost[i - 1, j - 1]
+                if cand > best:
+                    best, mv = cand, 2
+            f[i, j], move[i, j] = best, mv
+    out = [-1] * n
+    i, j = n, m
+    while i > 0 and j > 0:
+        mv = move[i, j]
+        if mv == 2:
+            out[i - 1] = j - 1
+            i, j = i - 1, j - 1
+        elif mv == 1:
+            j -= 1
+        else:
+            i -= 1
+    return out
 
+
+def synchronise_events(
+    events: pd.DataFrame, match: MatchData, window_s: float = SYNC_WINDOW_S
+) -> pd.DataFrame:
+    """Move each pass and shot onto the kick of its own player (per-event synchronisation).
+
+    ``events`` is the output of ``labelled_events`` (aligned clock). Reads only the events'
+    own fields (event_id, period_id, t, label_name, player_id) and the tracking in ``match``
+    (ball x-y and player positions); it never sees candidates and does not use the
+    candidate detector or its configuration.
+
+    Kick of player P (constants ``SYNC_*``): P within ``SYNC_CONTACT_DIST_M`` of the
+    smoothed ball, ball speed over the next ``SYNC_IMPULSE_WINDOW_S`` at least
+    ``SYNC_KICK_MIN_SPEED``, and ``SYNC_LEAVE_AFTER_S`` later (same period) the ball is at
+    least ``SYNC_LEAVE_DIST_M`` further from P; per ``SYNC_KICK_SEPARATION_S`` only the
+    frame with the strongest impulse counts. Per player and period, the passes and shots
+    of that player are assigned to distinct kicks within ``window_s`` of their aligned
+    time, preserving time order, maximising the number assigned, then minimising the total
+    |shift|. If two events of different players land within ``SYNC_COLLISION_S`` of each
+    other, only the one with the smaller |shift| is moved. Events of class "other",
+    events whose player is not tracked and events without a kick keep their aligned time.
+
+    Returns a copy with t / frame_idx moved, t_aligned (time before this step),
+    sync_shift_s (t - t_aligned, 0 if not moved) and synced (bool); sorted by
+    (period_id, t, event_id).
+    """
     out = events.copy().reset_index(drop=True)
-    t_new = out["t"].to_numpy(dtype=np.float64).copy()
-    f_new = out["frame_idx"].to_numpy(dtype=np.int64).copy()
-    snapped = np.zeros(len(out), dtype=bool)
-    for i, row in enumerate(out.itertuples(index=False)):
-        pc = col.get(row.player_id) if isinstance(row.player_id, str) else None
-        p = int(row.period_id)
-        if pc is None or p not in bounds:
+    t_al = (
+        out["t_aligned"].to_numpy(dtype=np.float64)
+        if "t_aligned" in out.columns
+        else out["t"].to_numpy(dtype=np.float64)
+    )
+    new_f = out["frame_idx"].to_numpy(dtype=np.int64).copy()
+    new_t = t_al.copy()
+    moved = np.zeros(len(out), dtype=bool)
+    kin = _sync_ball_kinematics(match)
+    f_t = match.frames["t"].to_numpy(dtype=np.float64)
+    col = {pid: i for i, pid in enumerate(match.player_ids)}
+    sel = out["label_name"].isin(_SYNC_CLASSES).to_numpy() & out["player_id"].map(
+        lambda x: isinstance(x, str) and x in col
+    ).to_numpy(dtype=bool)
+    periods = out["period_id"].to_numpy()
+    players = out["player_id"].to_numpy()
+    for pid in sorted({players[i] for i in np.flatnonzero(sel)}):
+        kicks = _player_kicks(match, kin, col[pid])
+        if kicks.size == 0:
             continue
-        lo_b, hi_b = bounds[p]
-        f0 = int(np.clip(row.frame_idx, lo_b, hi_b))
-        g = np.arange(max(f0 - w, lo_b), min(f0 + w, hi_b) + 1)
-        pxy = match.player_xy[g, pc].astype(np.float64)
-        d = np.hypot(pxy[:, 0] - bxy[g, 0], pxy[:, 1] - bxy[g, 1])
-        qual = (d <= contact_dist_m) & ok[g]
-        if row.label_name in ("pass", "shot"):
-            g2 = np.minimum(g + lag, hi_b)
-            p2 = match.player_xy[g2, pc].astype(np.float64)
-            d2 = np.hypot(p2[:, 0] - bxy[g2, 0], p2[:, 1] - bxy[g2, 1])
-            qual &= (speed_after[g] >= kick_min_speed) & (d2 >= d + leave_dist_m)
-        qual &= np.isfinite(d)
-        if not qual.any():
+        k_period = kin["period"][kicks]
+        for p in np.unique(periods[sel & (players == pid)]):
+            ei = np.flatnonzero(sel & (players == pid) & (periods == p))
+            ei = ei[np.argsort(t_al[ei], kind="mergesort")]
+            kp = kicks[k_period == p]
+            # only kicks that some event can reach (does not change the optimum)
+            near = np.abs(f_t[kp][:, None] - t_al[ei][None, :]) <= window_s + _EPS_T
+            kp = kp[near.any(axis=1)]
+            assign = _align_in_order(t_al[ei], f_t[kp], window_s)
+            for e, kpos in zip(ei, assign, strict=True):
+                if kpos >= 0:
+                    new_t[e], new_f[e], moved[e] = f_t[kp[kpos]], kp[kpos], True
+    # different players' events on one kick: keep the smaller |shift|, revert the other
+    order = np.lexsort((out["event_id"].astype(str).to_numpy(), np.abs(new_t - t_al)))
+    taken: dict[int, list[float]] = {}
+    for e in order:
+        if not moved[e]:
             continue
-        j = g[np.flatnonzero(qual)[np.argmax(accel[g][qual])]]
-        t_new[i], f_new[i], snapped[i] = f_t[j], j, True
-    out["t_aligned"] = out["t"].to_numpy(dtype=np.float64)
-    out["t"] = t_new
-    out["frame_idx"] = f_new
-    out["snapped"] = snapped
-    out["snap_dt"] = out["t"] - out["t_aligned"]
+        p = int(periods[e])
+        if any(abs(new_t[e] - t) <= SYNC_COLLISION_S + _EPS_T for t in taken.get(p, [])):
+            new_t[e], new_f[e], moved[e] = t_al[e], out["frame_idx"].iat[e], False
+        else:
+            taken.setdefault(p, []).append(new_t[e])
+    out["t_aligned"] = t_al
+    out["t"] = new_t
+    out["frame_idx"] = new_f
+    out["synced"] = moved
+    out["sync_shift_s"] = np.where(moved, new_t - t_al, 0.0)
     return out.sort_values(["period_id", "t", "event_id"], kind="mergesort").reset_index(drop=True)
 
 

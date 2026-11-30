@@ -121,6 +121,14 @@ tracking of J03WPY, roughly 56% alive. P1 to confirm for all 7 matches.
   chord was exactly zero (restart kicks). Sent back to a fresh builder (PLAN
   rule 4), together with caps on non-physical speeds caused by the ball
   "teleporting" at restarts (up to 456 m/s in the raw features).
+- **P4 features, review 2: PASS** (commit 0d2563f, 55 tests, 33 features). Angle
+  bug fixed (0 wrong rows on all 7 matches), speed/acceleration caps verified
+  (nothing changes below a cap; real shots peak at 32-43 m/s, under the 45 m/s
+  cap), leakage guard re-verified (0 mismatches under full scramble, with a
+  vacuity control). Open, non-blocking: three percentages quoted in the
+  `features.py` docstring about how many rows the caps touch are slightly lower
+  than the reviewer measured (e.g. 0.6% stated vs up to 0.71% measured for the
+  acceleration cap); do not quote them in the README.
 
 ## Findings from P1 that change the plan
 
