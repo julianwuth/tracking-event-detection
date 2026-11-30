@@ -281,3 +281,21 @@ fixes are verified as part of the wave 3 review rather than a separate one.
   and finally the learning curves are extended to the plan's 10 repeats. The
   "too slow" risk signal (one 3,000-row fit over 10 minutes) is not triggered;
   no GPU or local machine is needed.
+
+**P5 code review: PASS** (commit 0b063d5; 49 tests). The reviewer found no
+leakage (64 recorded fit/predict pairs and 284 inner fits/contexts, none touching
+test rows; the input guard rejects every non-feature column), reproduced a real
+fold's rules and XGBoost predictions from the training rows alone, recomputed
+every LOMO metric, confusion matrix, bootstrap interval and paired difference
+independently from the cached predictions and found them identical to
+`results/lomo_metrics.json`, and verified the P3 post-review fixes and the
+dataset checksums. The run did not need restarting. Open, low severity:
+(L1) the learning-curve *summary* averages each model over its own finished
+repeats rather than the repeats all models share (only matters for partial
+runs; the paired differences are correct); (L2) a `report` run with a smaller
+`--repeats` than is cached includes the extra repeats; (c) cache names do not
+encode code-level changes, so clear `results/cache/` after changing model code;
+(d) leakage guards are `assert`s (never run with `python -O`);
+(e) `logs/p5_timing.log` was produced on the pre-freeze dataset and must not be
+quoted. The package's own acceptance check (all folds scored, learning curve
+complete) is confirmed when the run finishes.
