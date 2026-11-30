@@ -28,15 +28,22 @@ Rules the blocks follow
   only where they cover exactly those repeats (same count); otherwise the means and
   differences are computed here from the per-repeat ``rows``.
 * The ``headline`` sentences are chosen by explicit rules (see ``headline_lines``):
-  a paired difference whose 95% interval contains 0 is reported as "no clear
-  difference", otherwise as "X ahead on <metric> by d"; the pass bullet names the best
-  model and lists every learned model whose marginal interval overlaps it
-  (``pass_headline``); "other" is "essentially undetected by the learned models" when
-  every learned model's end-to-end F1 is below 0.2 (``other_headline``); learning-curve
-  sizes are grouped as higher / lower / level by the sign of the mean difference rounded
-  to 3 decimals, and the TabPFN context cap is always named (``data_efficiency_line``).
+  "no clear difference" and "ahead by" are only ever produced from a paired record
+  (paired 95% interval contains 0, or not); a pair without a paired record is
+  "not compared as a pair" with the marginal-interval overlap stated. A paired interval
+  is printed in the orientation of the model named as ahead (``paired_sentence``).
+  The pass bullet names the best model by point estimate, its gap to the second-best
+  model (or that they are level), and lists every learned model; when the rule baseline
+  is best the learned models are still listed (``pass_headline``). "Other" is
+  "essentially undetected by the learned models" when every learned model's end-to-end
+  recall for it is below 0.1 (``other_headline``). Learning-curve sizes are classed as
+  higher / lower / level by the sign of the mean difference rounded to 3 decimals; a
+  clean switch is worded "up to ... / from ... on", any other pattern lists the sizes,
+  and the TabPFN context cap is always named (``data_efficiency_line``).
 * The variants block states which model scores highest per metric on each label variant
-  and says when the ranking reverses on ``rawclock`` (``ranking_sentence``).
+  (point estimates to 3 decimals) and says the ranking reverses on ``rawclock`` only
+  when the rule baseline leads on every metric there, "partly reverses" when it leads
+  on some (``ranking_sentence``).
 
 Source files (all under ``--results-dir``): ``lomo_metrics.json``,
 ``learning_curve.json``, ``error_analysis.json``, ``run_config.json``,
@@ -462,10 +469,12 @@ def _paired_verdict(rec: Any) -> str | None:
 PAIRED_MODELS: dict[str, tuple[str, str]] = {
     "tabpfn_minus_xgboost": ("tabpfn", "xgboost"),
     "tabpfn_full_minus_tabpfn": ("tabpfn_full", "tabpfn"),
+    "tabpfn_full_minus_xgboost": ("tabpfn_full", "xgboost"),
 }
 PAIR_SHORT: dict[str, tuple[str, str]] = {
     "tabpfn_minus_xgboost": ("TabPFN", "XGBoost"),
     "tabpfn_full_minus_tabpfn": ("full context", "capped"),
+    "tabpfn_full_minus_xgboost": ("full context", "XGBoost"),
 }
 
 PAIRED_METRICS: tuple[tuple[str, str], ...] = (
@@ -474,6 +483,14 @@ PAIRED_METRICS: tuple[tuple[str, str], ...] = (
     ("candidate_pass_f1", "candidate-level pass F1"),
     ("candidate_macro_f1", "candidate-level macro F1"),
 )
+
+
+def _oriented_ci(ci: Any, flip: bool) -> Any:
+    """The interval of ``a - b`` as an interval of ``b - a`` when ``flip`` (else unchanged)."""
+    pair = _ci_pair(ci)
+    if not flip or pair is None:
+        return ci
+    return [-pair[1], -pair[0]]
 
 
 def _metric_group(labels: Sequence[str]) -> str:
@@ -496,7 +513,8 @@ def paired_sentence(
     """One sentence on a paired comparison, worded by the interval rule.
 
     Every metric whose paired 95% interval contains 0 is "no clear difference"; the others
-    name the model ahead with the difference and its interval. Metrics are grouped by
+    name the model ahead with the difference and its interval, both in the orientation of
+    the model named (ahead minus behind, so positive). Metrics are grouped by
     verdict so the sentence stays short. ``brief`` drops the lead-in naming the comparison
     and the folds (for a second sentence about a pair already introduced); ``show_folds=False``
     leaves out how many held-out matches the pair shares.
@@ -526,7 +544,7 @@ def paired_sentence(
         if ahead:
             items = [
                 f"{lab} by {fmt(abs(_num(block[k]['difference']) or 0.0), 3)} "
-                f"{fmt_ci(block[k]['ci95'], 3, signed=True)}"
+                f"{fmt_ci(_oriented_ci(block[k]['ci95'], side == 'b'), 3, signed=True)}"
                 for k, lab in ahead
             ]
             parts.append(f"{short} {'is ' if brief else ''}ahead on {_join(items)}")
@@ -597,51 +615,100 @@ def _paired_from(vb: Json, first: str, other: str) -> tuple[str, Json] | None:
     return None
 
 
-def pass_headline(vb: Json, cap: int) -> str:
-    """The pass bullet: the best model and every learned model whose interval overlaps it.
+def _pass_f1(m: Json) -> float:
+    return _num(_class_f1(m, "end_to_end", "pass")[0]) or 0.0
 
-    Rule: the best model is the one with the highest end-to-end pass F1. Every other learned
-    model whose marginal 95% interval overlaps the best model's is listed with its score and
-    read as "no clear difference", unless the JSON has a paired block for that pair: then the
-    paired verdict is reported instead (with the paired difference and interval). Learned
-    models whose interval does not overlap are named as clearly below.
+
+def _pair_clause(vb: Json, best: str, other: str, overlap: bool, cap: int) -> str | None:
+    """How ``best`` compares with ``other`` on end-to-end pass F1.
+
+    "No clear difference" and "lead" come only from a paired record; without one the pair is
+    "not compared as a pair" and the marginal-interval overlap is stated. Every printed
+    interval is oriented as the model named first minus the other, so a lead is positive.
+    Returns None for a non-overlapping pair without a paired record (the first sentence of
+    the bullet already says it is below).
+    """
+    lab = model_label(other, cap)
+    pr = _paired_from(vb, best, other)
+    if pr is None:
+        if not overlap:
+            return None
+        return f"not compared as a pair with {lab} (marginal intervals overlap)"
+    v, rec = pr
+    d = float(rec["difference"])
+    if v == "none":
+        dci = f"{fmt_signed(d)} {fmt_ci(rec['ci95'], 3, signed=True)}"
+        return f"no clear difference from {lab} (paired difference {dci})"
+    if v == "ahead":
+        return f"paired lead over {lab} {fmt_signed(d)} {fmt_ci(rec['ci95'], 3, signed=True)}"
+    flipped = _oriented_ci(rec["ci95"], True)
+    return f"{lab} ahead when paired, by {fmt_signed(-d)} {fmt_ci(flipped, 3, signed=True)}"
+
+
+def pass_headline(vb: Json, cap: int) -> str:
+    """The pass bullet: the best model, its gap to the second-best, and every learned model.
+
+    Rules (end-to-end pass F1, point estimates):
+    * If the rule baseline is above every learned model (to 3 decimals) it is named as highest
+      and the learned models are still listed with their scores.
+    * Otherwise the best learned model leads the bullet. Learned models whose marginal 95%
+      interval overlaps the best one's are listed with it; the others are named as below
+      (marginal intervals do not overlap).
+    * The gap is measured to the second-best model by point estimate; a gap that rounds to
+      0.000 is reported as level, never as "highest by 0.000".
+    * Each comparison is read from a paired record when the JSON has one ("paired lead",
+      "no clear difference", or the other model ahead, see ``_pair_clause``); without one it
+      is "not compared as a pair".
     """
     tol = _get(vb, "dataset", "tolerance_s")
     best = _best_model(vb, "end_to_end", "pass")
     if best is None:
         return "- Passes: no model has finished all folds yet."
-    name, m = best
-    f1, ci = _class_f1(m, "end_to_end", "pass")
-    lead = (
-        f"- **Passes are detected {_quality_word(float(f1))}.** On labelled passes (`synced` "
-        "labels: event-feed passes moved onto the named player's kick in the tracking; "
-        f"tolerance {fmt(tol, 1)} s), "
-    )
     learned = [
         (n, mm) for n in LOMO_MODELS if n != "rules"
         for st_, mm in [model_state(vb, n)] if st_ == "complete" and mm is not None
     ]
-    learned.sort(key=lambda t: -(_num(_class_f1(t[1], "end_to_end", "pass")[0]) or 0.0))
-    others = [(n, mm) for n, mm in learned if n != name]
+    learned.sort(key=lambda t: -_pass_f1(t[1]))
+    rules_state, rules = model_state(vb, "rules")
+    rules_done = rules_state == "complete" and rules is not None
+    top_f1 = max([_pass_f1(mm) for _, mm in learned] + ([_pass_f1(rules)] if rules_done and rules
+                                                         is not None else []))
+    lead = (
+        f"- **Passes are detected {_quality_word(top_f1)}.** On labelled passes (`synced` "
+        "labels: event-feed passes moved onto the named player's kick in the tracking; "
+        f"tolerance {fmt(tol, 1)} s), "
+    )
+
+    def score(n: str, mm: Json) -> str:
+        return f"{model_label(n, cap)} {fmt_val_ci(*_class_f1(mm, 'end_to_end', 'pass'))}"
+
+    rules_best = rules_done and rules is not None and (
+        not learned or round(_pass_f1(rules) - _pass_f1(learned[0][1]), 3) > 0
+    )
+    if rules_best and rules is not None:
+        r_f1, r_ci = _class_f1(rules, "end_to_end", "pass")
+        text = lead + f"the rule baseline scores highest, end-to-end F1 {fmt_val_ci(r_f1, r_ci)}"
+        if learned:
+            text += (f"; the learned model{'s' if len(learned) > 1 else ''} "
+                     f"{'reach' if len(learned) > 1 else 'reaches'} "
+                     + _join([score(n, mm) for n, mm in learned]))
+        return text + "."
+    name, m = learned[0]
+    f1, ci = _class_f1(m, "end_to_end", "pass")
+    others = learned[1:]
+    rules_txt = f"; the rules reach {fmt(_class_f1(rules, 'end_to_end', 'pass')[0])}" if (
+        rules_done and rules is not None) else ""
+    if not others:
+        return (
+            lead + f"{model_label(name, cap)} reaches end-to-end F1 {fmt_val_ci(f1, ci)}{rules_txt}."
+        )
     overlap = [
         (n, mm) for n, mm in others
         if intervals_overlap(_class_f1(mm, "end_to_end", "pass")[1], ci)
     ]
     below = [(n, mm) for n, mm in others if (n, mm) not in overlap]
-    rules_state, rules = model_state(vb, "rules")
-    rules_txt = ""
-    if rules_state == "complete" and rules is not None and name != "rules":
-        rules_txt = f"; the rules reach {fmt(_class_f1(rules, 'end_to_end', 'pass')[0])}"
-
-    def score(n: str, mm: Json) -> str:
-        return f"{model_label(n, cap)} {fmt_val_ci(*_class_f1(mm, 'end_to_end', 'pass'))}"
-
-    if name == "rules" or not others:
-        return (
-            lead + f"{model_label(name, cap)} reaches end-to-end F1 {fmt_val_ci(f1, ci)}{rules_txt}."
-        )
     group = [(name, m), *overlap]
-    vals = [_num(_class_f1(mm, "end_to_end", "pass")[0]) or 0.0 for _, mm in group]
+    vals = [_pass_f1(mm) for _, mm in group]
     lo_s, hi_s = fmt(min(vals)), fmt(max(vals))
     rng = lo_s if lo_s == hi_s else f"{lo_s}–{hi_s}"
     if not below:
@@ -654,28 +721,26 @@ def pass_headline(vb: Json, cap: int) -> str:
                f"{'overlaps' if len(overlap) == 1 else 'overlap'} with it" if overlap else "")
             + f", and {_join([score(n, mm) for n, mm in below])} "
             + ("is" if len(below) == 1 else "are")
-            + " clearly below (the intervals do not overlap)"
+            + " below (the marginal intervals do not overlap)"
         )
     text = lead + first + f"{rules_txt}."
-    if not overlap:
+    parts = [
+        c for n, _mm in others
+        for c in [_pair_clause(vb, name, n, (n, _mm) in overlap, cap)] if c is not None
+    ]
+    if not parts:
         return text
-    gap = float(f1) - (_num(_class_f1(overlap[0][1], "end_to_end", "pass")[0]) or 0.0)
-    parts = []
-    for n, _mm in overlap:
-        lab = model_label(n, cap)
-        pr = _paired_from(vb, name, n)
-        if pr is None:
-            parts.append(f"no clear difference from {lab} (overlapping intervals)")
-            continue
-        v, rec = pr
-        dci = f"{fmt_signed(rec['difference'])} {fmt_ci(rec['ci95'], 3, signed=True)}"
-        if v == "none":
-            parts.append(f"no clear difference from {lab} (paired {dci})")
-        elif v == "ahead":
-            parts.append(f"paired lead over {lab} {dci}")
-        else:
-            parts.append(f"behind {lab} when paired, {dci}")
-    return text + f" {model_label(name, cap)} is highest by {fmt(gap, 3)}: " + "; ".join(parts) + "."
+    best_f1 = _pass_f1(m)
+    second_n, second_m = others[0]
+    gap = best_f1 - _pass_f1(second_m)
+    tied = [n for n, mm in others if round(best_f1 - _pass_f1(mm), 3) == 0]
+    if tied:
+        labs = [model_label(x, cap) for x in (name, *tied)]
+        head = f"{_join(labs)} are level on the point estimate (difference below 0.0005)"
+    else:
+        head = (f"{model_label(name, cap)} is highest, {fmt(gap, 3)} above the next model, "
+                f"{model_label(second_n, cap)}")
+    return text + f" {head}: " + "; ".join(parts) + "."
 
 
 def _size_group(curve: str, sizes: Sequence[int | None], all_sizes: Sequence[int | None]) -> str:
@@ -703,12 +768,144 @@ def _cap_matches(st: CurveStats | None, cap: int) -> int | None:
     return None
 
 
-def data_efficiency_line(stats: Sequence[CurveStats], cap: int) -> str:
-    """The learning-curve bullet: two short sentences, the context cap named.
+def curve_pattern(st: CurveStats, metric: str = "macro") -> tuple[str, list[int | None],
+                                                                   list[int | None]]:
+    """Shape of TabPFN minus XGBoost over the sizes of one curve.
 
-    Rule: for candidate-level macro F1, the sizes where TabPFN's mean is above / below / level
-    with XGBoost's (sign of the mean difference rounded to 3 decimals), with the repeats won
-    per size; one clause for pass F1 by the same rule; then the cap sentence.
+    ('above' | 'below', all sizes, []) when TabPFN is above (below) at every size;
+    ('tabpfn_first' | 'xgboost_first', first group, second group) for a clean switch with no
+    level size; ('mixed', [], []) for anything else (a level size, or more than one switch).
+    """
+    paired = st.paired if metric == "macro" else st.paired_pass
+    seq: list[tuple[int | None, str]] = []
+    for s in st.sizes:
+        if s in paired:
+            d = round(paired[s][0], 3)
+            seq.append((s, "above" if d > 0 else "below" if d < 0 else "level"))
+    cats = [c for _, c in seq]
+    sizes = [s for s, _ in seq]
+    if not seq:
+        return "mixed", [], []
+    if set(cats) in ({"above"}, {"below"}):
+        return cats[0], sizes, []
+    if "level" not in cats:
+        i = next(j for j in range(1, len(cats)) if cats[j] != cats[0])
+        if all(c == cats[i] for c in cats[i:]):
+            kind = "tabpfn_first" if cats[0] == "above" else "xgboost_first"
+            return kind, sizes[:i], sizes[i:]
+    return "mixed", [], []
+
+
+def _start_phrase(curve: str, sizes: Sequence[int | None]) -> str:
+    return f"up to {size_label(curve, sizes[-1])}" if len(sizes) > 1 else size_label(curve, sizes[0])
+
+
+def _end_phrase(curve: str, sizes: Sequence[int | None]) -> str:
+    if len(sizes) > 1:
+        return f"from {size_label(curve, sizes[0])} on"
+    return f"with {size_label(curve, sizes[0])}"
+
+
+def _merge_phrases(phrases: Sequence[str]) -> str:
+    """'up to 300 rows' + 'up to 3 matches' -> 'up to 300 rows or 3 matches'; 'from 1,000 rows
+    on' + 'from 2 matches on' -> 'from 1,000 rows or 2 matches on'; else joined by 'or'."""
+    for pre, suf in (("up to ", ""), ("from ", " on"), ("with ", "")):
+        if len(phrases) > 1 and all(p.startswith(pre) and p.endswith(suf) for p in phrases):
+            cores = [p[len(pre):len(p) - len(suf)] for p in phrases]
+            return pre + " or ".join(cores) + suf
+    return " or ".join(phrases)
+
+
+def _wins(st: CurveStats, sizes: Sequence[int | None]) -> str:
+    won = sum(st.paired[z][1] for z in sizes)
+    total = sum(st.paired[z][2] for z in sizes)
+    return f"{won} of {total}"
+
+
+def _sizes_list(curve: str, sizes: Sequence[int | None], all_sizes: Sequence[int | None]) -> str:
+    if list(sizes) == list(all_sizes) and len(sizes) > 1:
+        return "every size"
+    return _join([size_label(curve, s) for s in sizes])
+
+
+def _macro_sentence(usable: Sequence[CurveStats], tab: str) -> str:
+    """Candidate-level macro F1, TabPFN vs XGBoost, per the rules of ``data_efficiency_line``."""
+    pats = [(s, *curve_pattern(s, "macro")) for s in usable]
+    kinds = {p[1] for p in pats}
+    if len(kinds) == 1:
+        kind = kinds.pop()
+        if kind == "above":
+            w = _join([_wins(s, g) for s, _k, g, _ in pats])
+            return f"At every training size {tab} has the higher mean macro F1 ({w} repeats won)."
+        if kind == "below":
+            w = _join([_wins(s, g) for s, _k, g, _ in pats])
+            return f"At every training size XGBoost has the higher mean macro F1 (TabPFN wins {w})."
+        if kind in ("tabpfn_first", "xgboost_first"):
+            start = _merge_phrases([_start_phrase(s.curve, g1) for s, _k, g1, _ in pats])
+            end = _merge_phrases([_end_phrase(s.curve, g2) for s, _k, _, g2 in pats])
+            w1 = _join([_wins(s, g1) for s, _k, g1, _ in pats])
+            w2 = _join([_wins(s, g2) for s, _k, _, g2 in pats])
+            if kind == "tabpfn_first":
+                return (f"With {start}, {tab} has the higher mean macro F1 ({w1} repeats won); "
+                        f"{end}, XGBoost does (TabPFN wins {w2}).")
+            return (f"With {start}, XGBoost has the higher mean macro F1 (TabPFN wins {w1}); "
+                    f"{end}, {tab} does ({w2} repeats won).")
+    # mixed patterns, or curves with different patterns: list the sizes on each side
+    out = []
+    for s in usable:
+        cmp = compare_sizes(s, "macro")
+        bits = []
+        if cmp["above"]:
+            bits.append(f"{tab} has the higher mean macro F1 at "
+                        f"{_sizes_list(s.curve, cmp['above'], s.sizes)} "
+                        f"({_wins(s, cmp['above'])} repeats won)")
+        if cmp["below"]:
+            verb = "XGBoost" if bits else "XGBoost has the higher mean macro F1"
+            bits.append(f"{verb} at {_sizes_list(s.curve, cmp['below'], s.sizes)} "
+                        f"(TabPFN wins {_wins(s, cmp['below'])})")
+        if cmp["level"]:
+            bits.append(f"the two are level at {_sizes_list(s.curve, cmp['level'], s.sizes)} "
+                        f"(TabPFN wins {_wins(s, cmp['level'])})")
+        out.append(f"by {s.curve}, " + _join(bits))
+    text = "; ".join(out)
+    return text[0].upper() + text[1:] + "."
+
+
+def _pass_sentence(usable: Sequence[CurveStats]) -> str:
+    """Pass F1, TabPFN vs XGBoost, by the sign of the mean difference rounded to 3 decimals."""
+    cats = {c: any(compare_sizes(s, "pass")[c] for s in usable) for c in ("above", "below", "level")}
+    if not cats["below"] and not cats["above"]:
+        return "In pass F1 the two are level at every size."
+    if not cats["below"]:
+        return f"In pass F1 TabPFN is above{' or level' if cats['level'] else ''} at every size."
+    if not cats["above"]:
+        return f"In pass F1 TabPFN is below{' or level' if cats['level'] else ''} at every size."
+    pats = [(s, *curve_pattern(s, "pass")) for s in usable]
+    kinds = {p[1] for p in pats}
+    if len(kinds) == 1 and kinds <= {"tabpfn_first", "xgboost_first"}:
+        start = _merge_phrases([_start_phrase(s.curve, g1) for s, _k, g1, _ in pats])
+        end = _merge_phrases([_end_phrase(s.curve, g2) for s, _k, _, g2 in pats])
+        a, b = ("above", "below") if kinds == {"tabpfn_first"} else ("below", "above")
+        return f"In pass F1 TabPFN is {a} with {start} and {b} {end}."
+    out = []
+    for s in usable:
+        cmp = compare_sizes(s, "pass")
+        bits = [f"{c} at {_sizes_list(s.curve, cmp[c], s.sizes)}"
+                for c in ("above", "below", "level") if cmp[c]]
+        out.append(f"by {s.curve}, TabPFN is {_join(bits)}")
+    return "In pass F1, " + "; ".join(out) + "."
+
+
+def data_efficiency_line(stats: Sequence[CurveStats], cap: int) -> str:
+    """The learning-curve bullet: macro F1, pass F1, then the context cap.
+
+    Rule: per size, TabPFN is above / below / level with XGBoost by the sign of the mean
+    difference rounded to 3 decimals (``compare_sizes``). If every curve shows the same clean
+    switch (one change of side, no level size), the bullet says "with up to X, A has the
+    higher mean macro F1 (...); from Y on, B does (...)"; if TabPFN is above (below) at every
+    size it says so; any other pattern lists the sizes on each side per curve. Repeats won by
+    TabPFN are given per group. Pass F1 follows the same rule without the repeats. The last
+    sentence always names the context cap.
     """
     tab = model_label("tabpfn", cap)
     usable = [s for s in stats if s.repeats and {"tabpfn", "xgboost"} <= set(s.models)]
@@ -724,45 +921,17 @@ def data_efficiency_line(stats: Sequence[CurveStats], cap: int) -> str:
     else:
         rep_txt = ", ".join(f"{len(s.repeats)} of {planned} planned repeats by {s.curve}"
                             for s in usable)
-    words = {"above": "higher", "below": "lower", "level": "level"}
-    segs: list[str] = []
-    first_wins = True
-    for cat in ("above", "below", "level"):
-        groups = []
-        for s in usable:
-            sizes = compare_sizes(s, "macro")[cat]
-            if not sizes:
-                continue
-            won = sum(s.paired[z][1] for z in sizes)
-            total = sum(s.paired[z][2] for z in sizes)
-            wins = f"{won} of {total}" + (" repeats won" if first_wins else "")
-            first_wins = False
-            groups.append(f"{_size_group(s.curve, sizes, s.sizes)} ({wins})")
-        if groups:
-            segs.append(f"{words[cat]} {_join(groups)}")
-    macro = (
-        f"{tab} vs XGBoost, mean macro F1: "
-        + (", ".join(segs) if segs else "no paired sizes")
-    )
-    cats = {c: any(compare_sizes(s, "pass")[c] for s in usable) for c in ("above", "below", "level")}
-    if not cats["below"]:
-        pass_txt = "above or level at every size" if cats["level"] else "above at every size"
-    elif not cats["above"]:
-        pass_txt = "below or level at every size" if cats["level"] else "below at every size"
-    else:
-        bits = []
-        for c in ("above", "below"):
-            gs = [_size_group(s.curve, compare_sizes(s, "pass")[c], s.sizes) for s in usable
-                  if compare_sizes(s, "pass")[c]]
-            bits.append(f"{c} {_join(gs)}")
-        pass_txt = ", ".join(bits)
     by_matches = next((s for s in stats if s.curve == "matches"), None)
     k = _cap_matches(by_matches, cap)
-    where = f" (from {size_label('matches', k)} on)" if k is not None else ""
+    if k is not None:
+        cap_txt = (f"From {size_label('matches', k)} on (more than {cap:,} training rows) TabPFN "
+                   f"sees only a {cap:,}-row subsample, while XGBoost sees every row.")
+    else:
+        cap_txt = (f"Beyond {cap:,} training rows TabPFN sees only a {cap:,}-row subsample, "
+                   "while XGBoost sees every row.")
     return (
-        f"- **Data efficiency (learning curves, candidate level, {rep_txt}):** {macro[0].upper() + macro[1:]}; in pass F1 it is {pass_txt}. Beyond {cap:,} "
-        f"training "
-        f"rows{where} TabPFN sees a {cap:,}-row subsample while XGBoost sees every row."
+        f"- **Data efficiency (learning curves, candidate level, {rep_txt}):** "
+        f"{_macro_sentence(usable, tab)} {_pass_sentence(usable)} {cap_txt}"
     )
 
 
@@ -815,19 +984,30 @@ def headline_lines(res: Results) -> list[str]:
         )
     lines.append(other_headline(vb, cap))
     paired = _get(vb, "paired", "tabpfn_minus_xgboost")
-    title = "- **All six training matches:**"
+    title = "- **Trained on the six other matches (leave-one-match-out):**"
     if isinstance(paired, Mapping):
         sent = paired_sentence(
             paired, model_label("tabpfn", cap), "XGBoost", "TabPFN", "XGBoost", show_folds=False
         )
         full = _get(vb, "paired", "tabpfn_full_minus_tabpfn")
+        full_done = model_state(vb, "tabpfn_full")[0] == "complete"
         if isinstance(full, Mapping):
-            sent += " Without the cap: " + paired_sentence(
+            sent += " Without the cap, against the capped model: " + paired_sentence(
                 full, "TabPFN (full context)", model_label("tabpfn", cap),
                 "the uncapped model", "the capped model", brief=True,
             )
+        elif full_done:
+            sent += " TabPFN (full context) and the capped model: not compared as a pair yet."
         else:
             sent += " TabPFN without the context cap: not yet run."
+        full_x = _get(vb, "paired", "tabpfn_full_minus_xgboost")
+        if isinstance(full_x, Mapping):
+            sent += " Without the cap, against XGBoost: " + paired_sentence(
+                full_x, "TabPFN (full context)", "XGBoost", "the uncapped model", "XGBoost",
+                brief=True,
+            )
+        elif full_done:
+            sent += " TabPFN (full context) and XGBoost: not compared as a pair yet."
         lines.append(f"{title} {sent}")
     else:
         lines.append(f"{title} TabPFN vs XGBoost paired comparison not yet run.")
@@ -846,36 +1026,46 @@ def headline_lines(res: Results) -> list[str]:
 
 
 OTHER_DESC = "duels, tackles, clearances, recoveries, deflections and other ball contacts"
-UNDETECTED_F1 = 0.2  # below this end-to-end F1 for every learned model: "essentially undetected"
+UNDETECTED_RECALL = 0.1  # below this end-to-end recall for every learned model: "essentially undetected"
+
+
+def _range(values: Sequence[float]) -> str:
+    lo, hi = fmt(min(values)), fmt(max(values))
+    return lo if lo == hi else f"{lo}–{hi}"
 
 
 def other_headline(vb: Json, cap: int) -> str:
-    """The "other" bullet. Rule: if every learned model's end-to-end F1 for "other" is below
-    ``UNDETECTED_F1`` the class is "essentially undetected by the learned models"; otherwise the
-    best model's F1 decides "weak" (< 0.4) or "moderate"."""
+    """The "other" bullet. Rule: if every learned model's end-to-end *recall* for "other" is
+    below ``UNDETECTED_RECALL`` the class is "essentially undetected by the learned models"
+    (the recall and F1 ranges are stated); otherwise the best model's F1 decides "weak"
+    (< 0.4) or "moderate"."""
     best = _best_model(vb, "end_to_end", "other")
     if best is None:
         return "- **\"Other\" on-ball events:** no model has finished all folds yet."
     name, m = best
     f1 = _num(_class_f1(m, "end_to_end", "other")[0]) or 0.0
-    learned = [
-        x for n in LOMO_MODELS if n != "rules"
+    learned_models = [
+        mm for n in LOMO_MODELS if n != "rules"
         for st_, mm in [model_state(vb, n)] if st_ == "complete" and mm is not None
-        for x in [_num(_class_f1(mm, "end_to_end", "other")[0])] if x is not None
     ]
+    recalls = [_num(_get(mm, "end_to_end", "per_class", "other", "recall")) for mm in learned_models]
+    f1s = [_num(_class_f1(mm, "end_to_end", "other")[0]) for mm in learned_models]
     rules_state, rules = model_state(vb, "rules")
     rf1 = _num(_class_f1(rules, "end_to_end", "other")[0]) if rules is not None else None
+    rrec = _num(_get(rules, "end_to_end", "per_class", "other", "recall")) if rules else None
     tail = " This class keeps the noisy event clock and pulls every macro F1 down."
-    if learned and max(learned) < UNDETECTED_F1:
-        lo, hi = fmt(min(learned)), fmt(max(learned))
-        rng = lo if lo == hi else f"{lo}–{hi}"
-        rules_txt = (
-            f"; the rule baseline reaches {fmt(rf1)}"
-            if rules_state == "complete" and rf1 is not None else ""
-        )
+    known = learned_models and all(r is not None for r in recalls) and all(
+        x is not None for x in f1s)
+    if known and max(r for r in recalls if r is not None) < UNDETECTED_RECALL:
+        rec_rng = _range([r for r in recalls if r is not None])
+        f1_rng = _range([x for x in f1s if x is not None])
+        rules_txt = ""
+        if rules_state == "complete" and rf1 is not None:
+            rules_txt = (f"; the rule baseline reaches recall {fmt(rrec)} (F1 {fmt(rf1)})"
+                         if rrec is not None else f"; the rule baseline reaches F1 {fmt(rf1)}")
         return (
             f"- **\"Other\" on-ball events ({OTHER_DESC}) are essentially undetected by the "
-            f"learned models:** end-to-end F1 {rng}{rules_txt}.{tail}"
+            f"learned models:** end-to-end recall {rec_rng} (F1 {f1_rng}){rules_txt}.{tail}"
         )
     word = "weak" if f1 < 0.4 else "moderate"
     who = "the rule baseline" if name == "rules" else model_label(name, cap)
@@ -950,15 +1140,12 @@ def block_paired_table(res: Results) -> str:
     vb = lomo_variant(res, "synced")
     if vb is None:
         return "*Not yet run: no `synced` variant in `results/lomo_metrics.json`.*"
-    pairs = (
-        ("tabpfn_minus_xgboost", "tabpfn", "xgboost"),
-        ("tabpfn_full_minus_tabpfn", "tabpfn_full", "tabpfn"),
-    )
+    pairs = [(key, a, b) for key, (a, b) in PAIRED_MODELS.items()]
     out = [
         (
             "Paired differences on the same held-out matches (`synced` labels); the bootstrap "
-            "resamples match halves and uses the same draws for both models. A 95% interval that "
-            "contains 0 means no clear difference."
+            "resamples match halves and uses the same draws for both models. Difference: first "
+            "minus second. A 95% interval that contains 0 means no clear difference."
         ),
         "",
     ]
@@ -968,7 +1155,10 @@ def block_paired_table(res: Results) -> str:
         blk = _get(vb, "paired", key)
         comp = f"{model_label(a, cap)} minus {model_label(b, cap)}"
         if not isinstance(blk, Mapping):
-            rows.append([comp, "all", "not yet run", "", "", "", ""])
+            both_done = all(model_state(vb, x)[0] == "complete" for x in (a, b))
+            state = "not yet computed" if both_done else "not yet run"
+            rows.append([comp, "all", state, "", "", "", ""])
+            notes.append(f"{comp}: {state} (no `paired.{key}` in `results/lomo_metrics.json`)")
             continue
         nf = len(blk.get("folds") or [])
         if nf < N_MATCHES:
@@ -1110,66 +1300,96 @@ VARIANT_METRICS: tuple[tuple[str, str | None, str], ...] = (
 )
 
 
-def _rules_lead(res: Results, variant: str) -> tuple[int, list[tuple[str, str]], int] | None:
-    """(metrics where the rules score above every learned model, (metric, leader) pairs,
-    number of learned models compared) on one variant; None unless the rules and at least
-    one learned core model are complete there."""
+@dataclass
+class VariantLeads:
+    """Per metric of ``VARIANT_METRICS`` on one label variant (point estimates to 3 decimals):
+    'rules' (the rule baseline above every learned model), 'level' (the rule baseline equal to
+    the best learned model) or 'learned' (a learned model above the rule baseline), with the
+    best learned model(s)."""
+
+    status: list[tuple[str, str, list[str]]]  # (metric label, status, best learned models)
+    n_learned: int
+
+    def metrics(self, status: str) -> list[str]:
+        return [lab for lab, s, _ in self.status if s == status]
+
+
+def _variant_leads(res: Results, variant: str) -> VariantLeads | None:
+    """None unless the rules and at least one learned core model are complete on ``variant``."""
     vb = lomo_variant(res, variant)
     done = {n: m for n in CORE_MODELS for st_, m in [model_state(vb, n)]
             if st_ == "complete" and m is not None}
     learned = [n for n in done if n != "rules"]
     if "rules" not in done or not learned:
         return None
-    k = 0
-    leaders: list[tuple[str, str]] = []
+    status: list[tuple[str, str, list[str]]] = []
     for level, cls, lab in VARIANT_METRICS:
         vals = {n: _num(_class_f1(m, level, cls)[0]) for n, m in done.items()}
         if any(v is None for v in vals.values()):
             return None
-        leader = max(done, key=lambda n: float(vals[n] or 0.0))
-        leaders.append((lab, leader))
-        if all(float(vals["rules"] or 0.0) > float(vals[n] or 0.0) for n in learned):
-            k += 1
-    return k, leaders, len(learned)
+        r = {n: round(float(v or 0.0), 3) for n, v in vals.items()}
+        top = max(r[n] for n in learned)
+        tops = [n for n in learned if r[n] == top]
+        s = "rules" if r["rules"] > top else "level" if r["rules"] == top else "learned"
+        status.append((lab, s, tops))
+    return VariantLeads(status, len(learned))
 
 
 def ranking_sentence(res: Results) -> str:
-    """Which model scores highest on each variant (point estimates, the four table metrics).
+    """Which model scores highest on each variant (point estimates to 3 decimals, the four
+    table metrics).
 
-    Rule: on each variant, count the metrics on which the rule baseline scores above every
-    learned model. If it leads on none, the leaders per metric are named. If it leads on
-    ``rawclock`` but not on ``synced``, the sentence says the ranking reverses.
+    Rule: on each variant, each metric is led by the rule baseline (above every learned
+    model), level (rule baseline equal to the best learned model) or a learned model (named;
+    two learned models with the same value are named as level). When a learned model leads on
+    every metric of ``synced``, the ``rawclock`` sentence says the ranking "reverses" if the
+    rule baseline leads on every metric there, "partly reverses" if it leads on some, and "is
+    the same" if a learned model leads on every metric there too.
     """
     cap = _cap(res)
     n = len(VARIANT_METRICS)
-    got = {v: _rules_lead(res, v) for v in ("synced", "rawclock")}
+    got = {v: _variant_leads(res, v) for v in ("synced", "rawclock")}
+
+    def who(g: VariantLeads) -> str:
+        by: dict[str, list[str]] = {}
+        for lab, s, tops in g.status:
+            if s == "learned":
+                key = (model_label(tops[0], cap) if len(tops) == 1
+                       else _join([model_label(t, cap) for t in tops]) + " (level)")
+                by.setdefault(key, []).append(lab)
+        return "; ".join(f"{m} on {_join(labs)}" for m, labs in by.items())
+
     out = []
     for v in ("synced", "rawclock"):
         g = got[v]
         if g is None:
             out.append(f"On the `{v}` labels: ranking not yet available.")
             continue
-        k, leaders, n_learned = g
-        others = ("both learned models" if n_learned == 2 else "the learned model" if n_learned == 1
-                  else "every learned model")
-        if k == 0:
-            by: dict[str, list[str]] = {}
-            for lab, leader in leaders:
-                by.setdefault(leader, []).append(lab)
-            who = "; ".join(f"{model_label(m, cap)} on {_join(labs)}" for m, labs in by.items())
-            out.append(
-                f"On the `{v}` labels a learned model scores highest on all {n} metrics ({who})."
-            )
-        elif v == "rawclock" and got["synced"] is not None and got["synced"][0] == 0:
-            out.append(
-                f"On the `rawclock` labels the ranking reverses: the rule baseline scores above "
-                f"{others} on {k} of {n} metrics."
-            )
-        else:
-            out.append(
-                f"On the `{v}` labels the rule baseline scores above {others} on {k} of {n} metrics."
-            )
-    return "Ranking by point estimate. " + " ".join(out)
+        others = ("both learned models" if g.n_learned == 2 else "the learned model"
+                  if g.n_learned == 1 else "every learned model")
+        k_rules, k_level, k_learned = (len(g.metrics(s)) for s in ("rules", "level", "learned"))
+        parts = []
+        if k_rules:
+            labs = f" ({_join(g.metrics('rules'))})" if k_rules < n else ""
+            parts.append(f"the rule baseline scores above {others} on {k_rules} of {n} metrics{labs}")
+        if k_level:
+            parts.append("the rule baseline is level with the best learned model on "
+                         f"{_join(g.metrics('level'))}")
+        if k_learned:
+            scope = f"all {n} metrics" if k_learned == n else f"{k_learned} of {n} metrics"
+            parts.append(f"a learned model scores highest on {scope} ({who(g)})")
+        body = "; ".join(parts)
+        prefix = f"On the `{v}` labels "
+        syn = got["synced"]
+        if v == "rawclock" and syn is not None and len(syn.metrics("learned")) == n:
+            if k_rules == n:
+                prefix += "the ranking reverses: "
+            elif k_rules:
+                prefix += "the ranking partly reverses: "
+            elif k_learned == n:
+                prefix += "the ranking is the same: "
+        out.append(prefix + body + ".")
+    return "Ranking by point estimate (to 3 decimals). " + " ".join(out)
 
 
 def _crossfit_row(rows: Any, predicate: Callable[[str], bool]) -> Json | None:
@@ -1265,19 +1485,9 @@ def block_variants_table(res: Results) -> str:
     ]
     out += table(["Passes and shots", "within 0.5 s", "within 1.0 s"], rows, "lrr")
     out.append("")
-    cf = rec.get("clock_crossfit")
-    chosen = _crossfit_row(cf, lambda c: "chosen" in c)
-    none = _crossfit_row(cf, lambda c: c == "none")
-    if chosen is not None and none is not None:
-        out.append(
-            f"- Held-out check of the per-half offset (fitted on every other pass and scored on "
-            f"the rest, both ways round, so each of the {fmt_int(chosen.get('n_events'))} passes "
-            "is scored once): "
-            f"{pct(chosen.get('recall_0.5'))} / {pct(chosen.get('recall_1.0'))} of passes have a "
-            f"candidate within 0.5 s / 1.0 s, against {pct(none.get('recall_0.5'))} / "
-            f"{pct(none.get('recall_1.0'))} with no offset, so the per-half-offset recall is only "
-            "nearly detector-independent."
-        )
+    line = heldout_offset_line(rec)
+    if line is not None:
+        out.append(line)
     spread = _offset_spread(rec)
     if spread is not None:
         lo, hi, gap = spread
@@ -1317,6 +1527,61 @@ def block_variants_table(res: Results) -> str:
         f"{pct(other_1to1)} of them receive their own candidate at {fmt(tol_s, 1)} s."
     )
     return "\n".join(out)
+
+
+LITTLE_GAIN = 0.03  # in-sample minus held-out recall at most this at both tolerances: "adds little"
+
+
+def _pass_count(rows: Any, tol: float) -> Any:
+    for r in rows or []:
+        if (r.get("match_id") == "ALL" and r.get("label_name") == "pass"
+                and _num(r.get("tolerance_s")) is not None
+                and abs(float(r["tolerance_s"]) - tol) < 1e-9):
+            return r.get("n_events")
+    return None
+
+
+def heldout_offset_line(rec: Json) -> str | None:
+    """The held-out check of the per-half offset, with its in-sample and no-offset comparators.
+
+    All three numbers are pass-only recall on the same passes: held-out (``clock_crossfit``,
+    the chosen per-half clock), in sample (``recall.aligned``, class ``pass``: offset fitted on
+    all passes) and no offset (``clock_crossfit`` 'none'). The in-sample value is shown only
+    when it covers the same number of passes. Rule: if in-sample minus held-out is at most
+    ``LITTLE_GAIN`` at both tolerances, fitting the offset to the candidates "adds little" and
+    the per-half-offset recall is "nearly, but not strictly, detector-independent"; otherwise
+    the gain is stated and the recall is called not detector-independent.
+    """
+    cf = rec.get("clock_crossfit")
+    chosen = _crossfit_row(cf, lambda c: "chosen" in c)
+    none = _crossfit_row(cf, lambda c: c == "none")
+    if chosen is None or none is None:
+        return None
+    n = chosen.get("n_events")
+    held = (_num(chosen.get("recall_0.5")), _num(chosen.get("recall_1.0")))
+    aligned = _get(rec, "recall", "aligned")
+    ins = (_num(_recall_row(aligned, "pass", 0.5)), _num(_recall_row(aligned, "pass", 1.0)))
+    same = all(_num(_pass_count(aligned, t)) == _num(n) for t in (0.5, 1.0))
+    have_ins = same and None not in ins and None not in held
+    text = (
+        f"- Held-out check of the per-half offset, passes only so that the three numbers are "
+        f"comparable (each of the {fmt_int(n)} passes scored once): with the offset fitted on "
+        f"every other pass and scored on the rest, both ways round, {pct(held[0])} / "
+        f"{pct(held[1])} of passes have a candidate within 0.5 s / 1.0 s"
+    )
+    if have_ins:
+        text += f"; with the offset fitted on all passes (in sample) {pct(ins[0])} / {pct(ins[1])}"
+    text += f"; with no offset {pct(none.get('recall_0.5'))} / {pct(none.get('recall_1.0'))}."
+    if not have_ins:
+        return text
+    gain = max(float(i or 0.0) - float(h or 0.0) for i, h in zip(ins, held, strict=True))
+    if gain <= LITTLE_GAIN:
+        text += (" Fitting the offset to the candidates adds little, so the per-half-offset "
+                 "recall is nearly, but not strictly, detector-independent.")
+    else:
+        text += (f" Fitting the offset to the candidates adds up to {100 * gain:.1f} percentage "
+                 "points, so the per-half-offset recall is not detector-independent.")
+    return text
 
 
 def unsynced_matched(rec: Json) -> tuple[int, int] | None:

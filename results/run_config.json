@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-30T18:00:57+00:00",
+ "generated_at": "2026-11-30T18:42:34+00:00",
  "smoke": false,
  "versions": {
   "python": "3.13.18",
@@ -770,10 +770,10 @@
    "last_finished": "2026-11-30T16:08:21+00:00"
   },
   "curve_rows": {
-   "runs": 1,
-   "total_seconds": 1246.8589,
-   "last_run_seconds": 1246.8589,
-   "last_finished": "2026-11-30T16:29:13+00:00"
+   "runs": 2,
+   "total_seconds": 3736.414,
+   "last_run_seconds": 2489.5551,
+   "last_finished": "2026-11-30T18:42:28+00:00"
   },
   "curve_matches": {
    "runs": 1,
@@ -795,9 +795,6 @@
   }
  },
  "missing": [
-  "curve_rows/synced/rules: 35 of 50 points missing",
-  "curve_rows/synced/xgboost: 35 of 50 points missing",
-  "curve_rows/synced/tabpfn: 35 of 50 points missing",
   "curve_matches/synced/rules: 42 of 60 points missing",
   "curve_matches/synced/xgboost: 42 of 60 points missing",
   "curve_matches/synced/tabpfn: 42 of 60 points missing"

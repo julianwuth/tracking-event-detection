@@ -1632,9 +1632,6 @@
   }
  },
  "missing": [
-  "curve_rows/synced/rules: 35 of 50 points missing",
-  "curve_rows/synced/xgboost: 35 of 50 points missing",
-  "curve_rows/synced/tabpfn: 35 of 50 points missing",
   "curve_matches/synced/rules: 42 of 60 points missing",
   "curve_matches/synced/xgboost: 42 of 60 points missing",
   "curve_matches/synced/tabpfn: 42 of 60 points missing"
