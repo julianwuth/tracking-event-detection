@@ -1,0 +1,798 @@
+{
+ "generated_at": "2026-11-30T19:59:39+00:00",
+ "smoke": false,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "pandas": "3.1.1",
+  "scikit-learn": "1.9.1",
+  "xgboost": "3.4.1",
+  "tabpfn": "10.3.0",
+  "torch": "2.15.0",
+  "scipy": "1.18.1"
+ },
+ "platform": {
+  "system": "Linux",
+  "machine": "x86_64"
+ },
+ "models": {
+  "rules": "rules-r1-g0ebb23e8-s0",
+  "xgboost": "xgboost-3.4.1-gcfb605a1-s0",
+  "tabpfn": "tabpfn-10.3.0-tabpfn-v3.5-20260909-cap3000-s0",
+  "tabpfn_full": "tabpfn-10.3.0-tabpfn-v3.5-20260909-capnone-s0"
+ },
+ "feature_names": [
+  "ball_speed_before",
+  "ball_speed_after",
+  "ball_direction_change_deg",
+  "ball_accel_peak",
+  "ball_speed_peak_after_1s",
+  "ball_z",
+  "ball_z_max_after_2s",
+  "ball_x_attacking",
+  "nearest_player_dist",
+  "nearest_player_speed",
+  "nearest_player_is_home",
+  "nearest_opponent_dist",
+  "n_players_within_3m",
+  "n_opponents_within_5m",
+  "goal_dist",
+  "goal_angle_deg",
+  "ball_speed_to_goal_after",
+  "ball_heading_to_goal_deg",
+  "ball_alive",
+  "ball_alive_frac_before",
+  "ball_goes_dead_within_2s",
+  "same_player_nearest_1s",
+  "same_team_nearest_1s",
+  "same_player_nearest_2s",
+  "same_team_nearest_2s",
+  "nearest_player_dist_1s",
+  "nearest_player_dist_2s",
+  "ball_displacement_2s",
+  "goal_dist_2s",
+  "goal_dist_min_after",
+  "next_other_touch_time_s",
+  "next_other_touch_teammate",
+  "next_other_touch_opponent"
+ ],
+ "tabpfn": {
+  "package": "10.3.0",
+  "model_version": "v3.5",
+  "weights": "tabpfn-v3.5-20260909",
+  "device": "cpu",
+  "constructor": "TabPFNClassifier(device='cpu', random_state=seed, ignore_pretraining_limits=True); everything else library defaults",
+  "context_cap": 3000,
+  "context_cap_rule": "class-stratified subsample of the training rows (models.stratified_subsample, seeded), >= 1 row per class",
+  "tabpfn_full_context_cap": null
+ },
+ "xgboost": {
+  "grid": [
+   {
+    "max_depth": 3,
+    "learning_rate": 0.1,
+    "n_estimators": 300
+   },
+   {
+    "max_depth": 6,
+    "learning_rate": 0.1,
+    "n_estimators": 300
+   },
+   {
+    "max_depth": 3,
+    "learning_rate": 0.05,
+    "n_estimators": 600
+   },
+   {
+    "max_depth": 6,
+    "learning_rate": 0.05,
+    "n_estimators": 600
+   }
+  ],
+  "fixed_params": {
+   "tree_method": "hist",
+   "n_jobs": 4
+  },
+  "selection": "3-fold stratified CV on the training rows (not grouped by match), pooled out-of-fold macro F1; default grid[0] without CV when a class has < 3 rows or the training set < 30 rows"
+ },
+ "rules": {
+  "rules": [
+   "1. shot if goal_dist <= shot_max_goal_dist and ball_heading_to_goal_deg <= shot_max_heading_deg and ball_speed_to_goal_after >= shot_min_speed_to_goal",
+   "2. other if next_other_touch_opponent == 1 and next_other_touch_time_s <= other_max_opponent_time (an opponent reaches the ball almost at once)",
+   "3. pass if same_player_nearest_1s == 0 and ball_speed_after >= pass_min_speed (possession moves away from the player)",
+   "4. otherwise no_event"
+  ],
+  "grid": {
+   "shot_max_goal_dist": [
+    20.0,
+    30.0,
+    40.0
+   ],
+   "shot_max_heading_deg": [
+    15.0,
+    30.0,
+    45.0
+   ],
+   "shot_min_speed_to_goal": [
+    5.0,
+    10.0,
+    15.0
+   ],
+   "other_max_opponent_time": [
+    0.0,
+    0.25,
+    0.5,
+    1.0
+   ],
+   "pass_min_speed": [
+    2.0,
+    5.0,
+    8.0,
+    12.0
+   ]
+  },
+  "defaults": {
+   "shot_max_goal_dist": 30.0,
+   "shot_max_heading_deg": 30.0,
+   "shot_min_speed_to_goal": 10.0,
+   "other_max_opponent_time": 0.5,
+   "pass_min_speed": 5.0
+  },
+  "selection": "exhaustive grid search maximising training macro F1 (4 classes)"
+ },
+ "chosen_per_fold": {
+  "synced": {
+   "rules": {
+    "J03WPY": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 15.0,
+      "shot_min_speed_to_goal": 10.0,
+      "other_max_opponent_time": 0.25,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.5979
+    },
+    "J03WMX": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 15.0,
+      "shot_min_speed_to_goal": 10.0,
+      "other_max_opponent_time": 0.25,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.6032
+    },
+    "J03WN1": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 15.0,
+      "shot_min_speed_to_goal": 10.0,
+      "other_max_opponent_time": 0.25,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.5962
+    },
+    "J03WOH": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 45.0,
+      "shot_min_speed_to_goal": 15.0,
+      "other_max_opponent_time": 0.25,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.5979
+    },
+    "J03WOY": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 45.0,
+      "shot_min_speed_to_goal": 15.0,
+      "other_max_opponent_time": 0.25,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.5902
+    },
+    "J03WQQ": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 30.0,
+      "shot_min_speed_to_goal": 15.0,
+      "other_max_opponent_time": 0.25,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.5966
+    },
+    "J03WR9": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 15.0,
+      "shot_min_speed_to_goal": 10.0,
+      "other_max_opponent_time": 0.25,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.5995
+    }
+   },
+   "xgboost": {
+    "J03WPY": {
+     "config": {
+      "max_depth": 6,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 1,
+     "cv": "stratified",
+     "cv_scores": [
+      0.6387,
+      0.6507,
+      0.6426,
+      0.6437
+     ]
+    },
+    "J03WMX": {
+     "config": {
+      "max_depth": 6,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 1,
+     "cv": "stratified",
+     "cv_scores": [
+      0.6506,
+      0.6627,
+      0.652,
+      0.6524
+     ]
+    },
+    "J03WN1": {
+     "config": {
+      "max_depth": 3,
+      "learning_rate": 0.05,
+      "n_estimators": 600
+     },
+     "config_index": 2,
+     "cv": "stratified",
+     "cv_scores": [
+      0.6624,
+      0.6536,
+      0.6635,
+      0.6522
+     ]
+    },
+    "J03WOH": {
+     "config": {
+      "max_depth": 6,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 1,
+     "cv": "stratified",
+     "cv_scores": [
+      0.6471,
+      0.6538,
+      0.6515,
+      0.6464
+     ]
+    },
+    "J03WOY": {
+     "config": {
+      "max_depth": 6,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 1,
+     "cv": "stratified",
+     "cv_scores": [
+      0.6434,
+      0.6506,
+      0.6434,
+      0.6433
+     ]
+    },
+    "J03WQQ": {
+     "config": {
+      "max_depth": 6,
+      "learning_rate": 0.05,
+      "n_estimators": 600
+     },
+     "config_index": 3,
+     "cv": "stratified",
+     "cv_scores": [
+      0.626,
+      0.6242,
+      0.6208,
+      0.6283
+     ]
+    },
+    "J03WR9": {
+     "config": {
+      "max_depth": 6,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 1,
+     "cv": "stratified",
+     "cv_scores": [
+      0.6532,
+      0.6561,
+      0.6487,
+      0.6521
+     ]
+    }
+   },
+   "tabpfn": {
+    "J03WPY": {
+     "n_train_rows": 13921,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WMX": {
+     "n_train_rows": 13355,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WN1": {
+     "n_train_rows": 14138,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WOH": {
+     "n_train_rows": 14280,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WOY": {
+     "n_train_rows": 14114,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WQQ": {
+     "n_train_rows": 13835,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WR9": {
+     "n_train_rows": 13923,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "tabpfn_full": {
+    "J03WPY": {
+     "n_train_rows": 13921,
+     "n_context_rows": 13921,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WMX": {
+     "n_train_rows": 13355,
+     "n_context_rows": 13355,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WN1": {
+     "n_train_rows": 14138,
+     "n_context_rows": 14138,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WOH": {
+     "n_train_rows": 14280,
+     "n_context_rows": 14280,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WOY": {
+     "n_train_rows": 14114,
+     "n_context_rows": 14114,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WQQ": {
+     "n_train_rows": 13835,
+     "n_context_rows": 13835,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WR9": {
+     "n_train_rows": 13923,
+     "n_context_rows": 13923,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  "rawclock": {
+   "rules": {
+    "J03WPY": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 15.0,
+      "shot_min_speed_to_goal": 10.0,
+      "other_max_opponent_time": 0.5,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.3879
+    },
+    "J03WMX": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 15.0,
+      "shot_min_speed_to_goal": 10.0,
+      "other_max_opponent_time": 0.5,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.3873
+    },
+    "J03WN1": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 45.0,
+      "shot_min_speed_to_goal": 15.0,
+      "other_max_opponent_time": 0.5,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.3842
+    },
+    "J03WOH": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 15.0,
+      "shot_min_speed_to_goal": 10.0,
+      "other_max_opponent_time": 0.25,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.3953
+    },
+    "J03WOY": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 15.0,
+      "shot_min_speed_to_goal": 10.0,
+      "other_max_opponent_time": 0.25,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.3888
+    },
+    "J03WQQ": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 45.0,
+      "shot_min_speed_to_goal": 15.0,
+      "other_max_opponent_time": 0.5,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.3918
+    },
+    "J03WR9": {
+     "thresholds": {
+      "shot_max_goal_dist": 30.0,
+      "shot_max_heading_deg": 15.0,
+      "shot_min_speed_to_goal": 10.0,
+      "other_max_opponent_time": 0.5,
+      "pass_min_speed": 5.0
+     },
+     "train_macro_f1": 0.3877
+    }
+   },
+   "xgboost": {
+    "J03WPY": {
+     "config": {
+      "max_depth": 3,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 0,
+     "cv": "stratified",
+     "cv_scores": [
+      0.3841,
+      0.3838,
+      0.3829,
+      0.3835
+     ]
+    },
+    "J03WMX": {
+     "config": {
+      "max_depth": 3,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 0,
+     "cv": "stratified",
+     "cv_scores": [
+      0.3901,
+      0.3754,
+      0.3808,
+      0.374
+     ]
+    },
+    "J03WN1": {
+     "config": {
+      "max_depth": 6,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 1,
+     "cv": "stratified",
+     "cv_scores": [
+      0.3669,
+      0.374,
+      0.3673,
+      0.3699
+     ]
+    },
+    "J03WOH": {
+     "config": {
+      "max_depth": 3,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 0,
+     "cv": "stratified",
+     "cv_scores": [
+      0.3885,
+      0.3808,
+      0.3856,
+      0.3732
+     ]
+    },
+    "J03WOY": {
+     "config": {
+      "max_depth": 6,
+      "learning_rate": 0.05,
+      "n_estimators": 600
+     },
+     "config_index": 3,
+     "cv": "stratified",
+     "cv_scores": [
+      0.3654,
+      0.3705,
+      0.369,
+      0.3743
+     ]
+    },
+    "J03WQQ": {
+     "config": {
+      "max_depth": 3,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 0,
+     "cv": "stratified",
+     "cv_scores": [
+      0.396,
+      0.387,
+      0.3895,
+      0.3738
+     ]
+    },
+    "J03WR9": {
+     "config": {
+      "max_depth": 6,
+      "learning_rate": 0.1,
+      "n_estimators": 300
+     },
+     "config_index": 1,
+     "cv": "stratified",
+     "cv_scores": [
+      0.3748,
+      0.3823,
+      0.3765,
+      0.3756
+     ]
+    }
+   },
+   "tabpfn": {
+    "J03WPY": {
+     "n_train_rows": 13921,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WMX": {
+     "n_train_rows": 13355,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WN1": {
+     "n_train_rows": 14138,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WOH": {
+     "n_train_rows": 14280,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WOY": {
+     "n_train_rows": 14114,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WQQ": {
+     "n_train_rows": 13835,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    "J03WR9": {
+     "n_train_rows": 13923,
+     "n_context_rows": 3000,
+     "classes": [
+      0,
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  }
+ },
+ "seeds": {
+  "model_seed": 0,
+  "curve_seed": 0,
+  "bootstrap_seed": 0,
+  "error_examples_seed": 0
+ },
+ "learning_curve": {
+  "repeats": 10,
+  "row_sizes": [
+   100,
+   300,
+   1000,
+   3000,
+   null
+  ],
+  "match_sizes": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ "tolerances_s": {
+  "synced": 0.5,
+  "rawclock": 1.0
+ },
+ "dataset_files": {
+  "synced": [
+   "dataset.parquet",
+   "events_labelled.parquet"
+  ],
+  "rawclock": [
+   "dataset_rawclock.parquet",
+   "events_labelled_rawclock.parquet"
+  ]
+ },
+ "bootstrap": {
+  "n_boot": 1000,
+  "unit": "match half"
+ },
+ "stage_wall_seconds": {
+  "lomo": {
+   "runs": 1,
+   "total_seconds": 1475.0769,
+   "last_run_seconds": 1475.0769,
+   "last_finished": "2026-11-30T16:08:21+00:00"
+  },
+  "curve_rows": {
+   "runs": 2,
+   "total_seconds": 3736.414,
+   "last_run_seconds": 2489.5551,
+   "last_finished": "2026-11-30T18:42:28+00:00"
+  },
+  "curve_matches": {
+   "runs": 2,
+   "total_seconds": 6626.6565,
+   "last_run_seconds": 4606.0578,
+   "last_finished": "2026-11-30T19:59:22+00:00"
+  },
+  "rawclock": {
+   "runs": 1,
+   "total_seconds": 848.2431,
+   "last_run_seconds": 848.2431,
+   "last_finished": "2026-11-30T17:17:11+00:00"
+  },
+  "tabpfn_full": {
+   "runs": 1,
+   "total_seconds": 2612.4923,
+   "last_run_seconds": 2612.4923,
+   "last_finished": "2026-11-30T18:00:50+00:00"
+  }
+ },
+ "missing": []
+}

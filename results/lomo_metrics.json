@@ -1,0 +1,1687 @@
+{
+ "description": "Leave-one-match-out results. 'candidate': per-class precision / recall / F1 / support over all candidate rows pooled over the folds, macro F1 over the 4 classes ['no_event', 'pass', 'shot', 'other']. 'end_to_end': labelled events matched one-to-one to predicted candidates of the same class within tolerance_s (events without any candidate are misses), macro F1 over ['pass', 'shot', 'other']. ci95: percentile bootstrap resampling match halves (match_id, period_id). 'paired' holds the pairs tabpfn_minus_xgboost, tabpfn_full_minus_tabpfn, tabpfn_full_minus_xgboost (a pair is absent while either model has no cached fold): model a minus model b on the folds both have ('folds'), for candidate and end-to-end macro F1 and pass F1, with both models' values, 'difference' and its ci95, both models scored on the same resampled match halves.",
+ "class_names": [
+  "no_event",
+  "pass",
+  "shot",
+  "other"
+ ],
+ "event_classes": [
+  "pass",
+  "shot",
+  "other"
+ ],
+ "bootstrap": {
+  "unit": "match half (match_id, period_id)",
+  "n_boot": 1000,
+  "seed": 0,
+  "interval": "percentile 2.5-97.5"
+ },
+ "smoke": false,
+ "variants": {
+  "synced": {
+   "dataset": {
+    "files": [
+     "data/dataset.parquet",
+     "data/events_labelled.parquet"
+    ],
+    "n_rows": 16261,
+    "n_matches": 7,
+    "matches": [
+     "J03WPY",
+     "J03WMX",
+     "J03WN1",
+     "J03WOH",
+     "J03WOY",
+     "J03WQQ",
+     "J03WR9"
+    ],
+    "rows_per_match": {
+     "J03WMX": 2906,
+     "J03WN1": 2123,
+     "J03WOH": 1981,
+     "J03WOY": 2147,
+     "J03WPY": 2340,
+     "J03WQQ": 2426,
+     "J03WR9": 2338
+    },
+    "class_counts": {
+     "no_event": 9047,
+     "pass": 5713,
+     "shot": 138,
+     "other": 1363
+    },
+    "n_events": 9316,
+    "events_per_class": {
+     "pass": 6062,
+     "shot": 171,
+     "other": 3083
+    },
+    "tolerance_s": 0.5
+   },
+   "models": {
+    "rules": {
+     "cache_name": "rules-r1-g0ebb23e8-s0",
+     "complete": true,
+     "n_folds_done": 7,
+     "folds_done": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "folds_missing": [],
+     "candidate": {
+      "macro_f1": 0.588,
+      "macro_f1_ci95": [
+       0.5726,
+       0.6031
+      ],
+      "accuracy": 0.7496,
+      "n": 16261,
+      "per_class": {
+       "no_event": {
+        "precision": 0.9011,
+        "recall": 0.7834,
+        "f1": 0.8381,
+        "support": 9047,
+        "f1_ci95": [
+         0.8235,
+         0.8513
+        ]
+       },
+       "pass": {
+        "precision": 0.7764,
+        "recall": 0.7982,
+        "f1": 0.7872,
+        "support": 5713,
+        "f1_ci95": [
+         0.7695,
+         0.8034
+        ]
+       },
+       "shot": {
+        "precision": 0.4481,
+        "recall": 0.5,
+        "f1": 0.4726,
+        "support": 138,
+        "f1_ci95": [
+         0.424,
+         0.5177
+        ]
+       },
+       "other": {
+        "precision": 0.2001,
+        "recall": 0.3478,
+        "f1": 0.254,
+        "support": 1363,
+        "f1_ci95": [
+         0.2351,
+         0.2707
+        ]
+       }
+      },
+      "confusion": [
+       [
+        7087,
+        954,
+        20,
+        986
+       ],
+       [
+        210,
+        4560,
+        64,
+        879
+       ],
+       [
+        8,
+        31,
+        69,
+        30
+       ],
+       [
+        560,
+        328,
+        1,
+        474
+       ]
+      ],
+      "confusion_note": "confusion[i][j] = rows of true class i predicted as class j"
+     },
+     "end_to_end": {
+      "tolerance_s": 0.5,
+      "macro_f1": 0.4837,
+      "macro_f1_ci95": [
+       0.4626,
+       0.5013
+      ],
+      "n_events": 9316,
+      "per_class": {
+       "pass": {
+        "precision": 0.7878,
+        "recall": 0.7633,
+        "f1": 0.7754,
+        "support": 6062,
+        "tp": 4627,
+        "fp": 1246,
+        "fn": 1435,
+        "f1_ci95": [
+         0.7594,
+         0.7901
+        ]
+       },
+       "shot": {
+        "precision": 0.461,
+        "recall": 0.4152,
+        "f1": 0.4369,
+        "support": 171,
+        "tp": 71,
+        "fp": 83,
+        "fn": 100,
+        "f1_ci95": [
+         0.3875,
+         0.4826
+        ]
+       },
+       "other": {
+        "precision": 0.2748,
+        "recall": 0.2112,
+        "f1": 0.2388,
+        "support": 3083,
+        "tp": 651,
+        "fp": 1718,
+        "fn": 2432,
+        "f1_ci95": [
+         0.2241,
+         0.2551
+        ]
+       }
+      }
+     },
+     "per_fold": {
+      "J03WPY": {
+       "candidate_macro_f1": 0.5881,
+       "end_to_end_macro_f1": 0.4588,
+       "n_rows": 2340,
+       "n_events": 1361,
+       "fit_seconds": 0.1054
+      },
+      "J03WMX": {
+       "candidate_macro_f1": 0.5545,
+       "end_to_end_macro_f1": 0.4413,
+       "n_rows": 2906,
+       "n_events": 1520,
+       "fit_seconds": 0.1111
+      },
+      "J03WN1": {
+       "candidate_macro_f1": 0.5965,
+       "end_to_end_macro_f1": 0.5352,
+       "n_rows": 2123,
+       "n_events": 1185,
+       "fit_seconds": 0.1425
+      },
+      "J03WOH": {
+       "candidate_macro_f1": 0.5776,
+       "end_to_end_macro_f1": 0.4779,
+       "n_rows": 1981,
+       "n_events": 1216,
+       "fit_seconds": 0.131
+      },
+      "J03WOY": {
+       "candidate_macro_f1": 0.6287,
+       "end_to_end_macro_f1": 0.5236,
+       "n_rows": 2147,
+       "n_events": 1334,
+       "fit_seconds": 0.1197
+      },
+      "J03WQQ": {
+       "candidate_macro_f1": 0.5895,
+       "end_to_end_macro_f1": 0.481,
+       "n_rows": 2426,
+       "n_events": 1429,
+       "fit_seconds": 0.1141
+      },
+      "J03WR9": {
+       "candidate_macro_f1": 0.5805,
+       "end_to_end_macro_f1": 0.4688,
+       "n_rows": 2338,
+       "n_events": 1271,
+       "fit_seconds": 0.117
+      }
+     },
+     "fit_seconds_total": 0.8409
+    },
+    "xgboost": {
+     "cache_name": "xgboost-3.4.1-gcfb605a1-s0",
+     "complete": true,
+     "n_folds_done": 7,
+     "folds_done": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "folds_missing": [],
+     "candidate": {
+      "macro_f1": 0.6546,
+      "macro_f1_ci95": [
+       0.6376,
+       0.6722
+      ],
+      "accuracy": 0.853,
+      "n": 16261,
+      "per_class": {
+       "no_event": {
+        "precision": 0.8569,
+        "recall": 0.924,
+        "f1": 0.8892,
+        "support": 9047,
+        "f1_ci95": [
+         0.878,
+         0.9004
+        ]
+       },
+       "pass": {
+        "precision": 0.8797,
+        "recall": 0.9258,
+        "f1": 0.9022,
+        "support": 5713,
+        "f1_ci95": [
+         0.891,
+         0.9124
+        ]
+       },
+       "shot": {
+        "precision": 0.7477,
+        "recall": 0.6014,
+        "f1": 0.6667,
+        "support": 138,
+        "f1_ci95": [
+         0.6129,
+         0.725
+        ]
+       },
+       "other": {
+        "precision": 0.3655,
+        "recall": 0.1027,
+        "f1": 0.1604,
+        "support": 1363,
+        "f1_ci95": [
+         0.1402,
+         0.1829
+        ]
+       }
+      },
+      "confusion": [
+       [
+        8359,
+        492,
+        21,
+        175
+       ],
+       [
+        354,
+        5289,
+        6,
+        64
+       ],
+       [
+        30,
+        21,
+        83,
+        4
+       ],
+       [
+        1012,
+        210,
+        1,
+        140
+       ]
+      ],
+      "confusion_note": "confusion[i][j] = rows of true class i predicted as class j"
+     },
+     "end_to_end": {
+      "tolerance_s": 0.5,
+      "macro_f1": 0.5287,
+      "macro_f1_ci95": [
+       0.5094,
+       0.5506
+      ],
+      "n_events": 9316,
+      "per_class": {
+       "pass": {
+        "precision": 0.8859,
+        "recall": 0.8786,
+        "f1": 0.8822,
+        "support": 6062,
+        "tp": 5326,
+        "fp": 686,
+        "fn": 736,
+        "f1_ci95": [
+         0.8709,
+         0.8922
+        ]
+       },
+       "shot": {
+        "precision": 0.7748,
+        "recall": 0.5029,
+        "f1": 0.6099,
+        "support": 171,
+        "tp": 86,
+        "fp": 25,
+        "fn": 85,
+        "f1_ci95": [
+         0.552,
+         0.6719
+        ]
+       },
+       "other": {
+        "precision": 0.4256,
+        "recall": 0.0529,
+        "f1": 0.0941,
+        "support": 3083,
+        "tp": 163,
+        "fp": 220,
+        "fn": 2920,
+        "f1_ci95": [
+         0.0826,
+         0.1064
+        ]
+       }
+      }
+     },
+     "per_fold": {
+      "J03WPY": {
+       "candidate_macro_f1": 0.6761,
+       "end_to_end_macro_f1": 0.5439,
+       "n_rows": 2340,
+       "n_events": 1361,
+       "fit_seconds": 26.6532
+      },
+      "J03WMX": {
+       "candidate_macro_f1": 0.6511,
+       "end_to_end_macro_f1": 0.5173,
+       "n_rows": 2906,
+       "n_events": 1520,
+       "fit_seconds": 24.4731
+      },
+      "J03WN1": {
+       "candidate_macro_f1": 0.6416,
+       "end_to_end_macro_f1": 0.5419,
+       "n_rows": 2123,
+       "n_events": 1185,
+       "fit_seconds": 25.2982
+      },
+      "J03WOH": {
+       "candidate_macro_f1": 0.6211,
+       "end_to_end_macro_f1": 0.5004,
+       "n_rows": 1981,
+       "n_events": 1216,
+       "fit_seconds": 27.2161
+      },
+      "J03WOY": {
+       "candidate_macro_f1": 0.6315,
+       "end_to_end_macro_f1": 0.4958,
+       "n_rows": 2147,
+       "n_events": 1334,
+       "fit_seconds": 27.6792
+      },
+      "J03WQQ": {
+       "candidate_macro_f1": 0.6801,
+       "end_to_end_macro_f1": 0.5525,
+       "n_rows": 2426,
+       "n_events": 1429,
+       "fit_seconds": 28.808
+      },
+      "J03WR9": {
+       "candidate_macro_f1": 0.6761,
+       "end_to_end_macro_f1": 0.5414,
+       "n_rows": 2338,
+       "n_events": 1271,
+       "fit_seconds": 27.8802
+      }
+     },
+     "fit_seconds_total": 188.0078
+    },
+    "tabpfn": {
+     "cache_name": "tabpfn-10.3.0-tabpfn-v3.5-20260909-cap3000-s0",
+     "complete": true,
+     "n_folds_done": 7,
+     "folds_done": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "folds_missing": [],
+     "candidate": {
+      "macro_f1": 0.6521,
+      "macro_f1_ci95": [
+       0.6289,
+       0.6754
+      ],
+      "accuracy": 0.8569,
+      "n": 16261,
+      "per_class": {
+       "no_event": {
+        "precision": 0.8525,
+        "recall": 0.9348,
+        "f1": 0.8918,
+        "support": 9047,
+        "f1_ci95": [
+         0.8822,
+         0.9008
+        ]
+       },
+       "pass": {
+        "precision": 0.8798,
+        "recall": 0.9289,
+        "f1": 0.9037,
+        "support": 5713,
+        "f1_ci95": [
+         0.8938,
+         0.9131
+        ]
+       },
+       "shot": {
+        "precision": 0.752,
+        "recall": 0.6812,
+        "f1": 0.7148,
+        "support": 138,
+        "f1_ci95": [
+         0.6515,
+         0.7757
+        ]
+       },
+       "other": {
+        "precision": 0.413,
+        "recall": 0.0558,
+        "f1": 0.0983,
+        "support": 1363,
+        "f1_ci95": [
+         0.0546,
+         0.1417
+        ]
+       }
+      },
+      "confusion": [
+       [
+        8457,
+        499,
+        22,
+        69
+       ],
+       [
+        364,
+        5307,
+        6,
+        36
+       ],
+       [
+        25,
+        16,
+        94,
+        3
+       ],
+       [
+        1074,
+        210,
+        3,
+        76
+       ]
+      ],
+      "confusion_note": "confusion[i][j] = rows of true class i predicted as class j"
+     },
+     "end_to_end": {
+      "tolerance_s": 0.5,
+      "macro_f1": 0.5307,
+      "macro_f1_ci95": [
+       0.5066,
+       0.5542
+      ],
+      "n_events": 9316,
+      "per_class": {
+       "pass": {
+        "precision": 0.8861,
+        "recall": 0.8817,
+        "f1": 0.8839,
+        "support": 6062,
+        "tp": 5345,
+        "fp": 687,
+        "fn": 717,
+        "f1_ci95": [
+         0.8729,
+         0.8941
+        ]
+       },
+       "shot": {
+        "precision": 0.776,
+        "recall": 0.5673,
+        "f1": 0.6554,
+        "support": 171,
+        "tp": 97,
+        "fp": 28,
+        "fn": 74,
+        "f1_ci95": [
+         0.5981,
+         0.7152
+        ]
+       },
+       "other": {
+        "precision": 0.4674,
+        "recall": 0.0279,
+        "f1": 0.0526,
+        "support": 3083,
+        "tp": 86,
+        "fp": 98,
+        "fn": 2997,
+        "f1_ci95": [
+         0.0318,
+         0.0736
+        ]
+       }
+      }
+     },
+     "per_fold": {
+      "J03WPY": {
+       "candidate_macro_f1": 0.6505,
+       "end_to_end_macro_f1": 0.5306,
+       "n_rows": 2340,
+       "n_events": 1361,
+       "fit_seconds": 191.2664
+      },
+      "J03WMX": {
+       "candidate_macro_f1": 0.6219,
+       "end_to_end_macro_f1": 0.4928,
+       "n_rows": 2906,
+       "n_events": 1520,
+       "fit_seconds": 162.4159
+      },
+      "J03WN1": {
+       "candidate_macro_f1": 0.627,
+       "end_to_end_macro_f1": 0.53,
+       "n_rows": 2123,
+       "n_events": 1185,
+       "fit_seconds": 159.5246
+      },
+      "J03WOH": {
+       "candidate_macro_f1": 0.6348,
+       "end_to_end_macro_f1": 0.5247,
+       "n_rows": 1981,
+       "n_events": 1216,
+       "fit_seconds": 210.3848
+      },
+      "J03WOY": {
+       "candidate_macro_f1": 0.7082,
+       "end_to_end_macro_f1": 0.5742,
+       "n_rows": 2147,
+       "n_events": 1334,
+       "fit_seconds": 198.0991
+      },
+      "J03WQQ": {
+       "candidate_macro_f1": 0.6922,
+       "end_to_end_macro_f1": 0.5651,
+       "n_rows": 2426,
+       "n_events": 1429,
+       "fit_seconds": 199.8772
+      },
+      "J03WR9": {
+       "candidate_macro_f1": 0.6252,
+       "end_to_end_macro_f1": 0.4995,
+       "n_rows": 2338,
+       "n_events": 1271,
+       "fit_seconds": 161.1546
+      }
+     },
+     "fit_seconds_total": 1282.7226
+    },
+    "tabpfn_full": {
+     "cache_name": "tabpfn-10.3.0-tabpfn-v3.5-20260909-capnone-s0",
+     "complete": true,
+     "n_folds_done": 7,
+     "folds_done": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "folds_missing": [],
+     "candidate": {
+      "macro_f1": 0.6587,
+      "macro_f1_ci95": [
+       0.6402,
+       0.6753
+      ],
+      "accuracy": 0.8606,
+      "n": 16261,
+      "per_class": {
+       "no_event": {
+        "precision": 0.8558,
+        "recall": 0.9379,
+        "f1": 0.8949,
+        "support": 9047,
+        "f1_ci95": [
+         0.8851,
+         0.9052
+        ]
+       },
+       "pass": {
+        "precision": 0.8844,
+        "recall": 0.9321,
+        "f1": 0.9076,
+        "support": 5713,
+        "f1_ci95": [
+         0.8966,
+         0.9178
+        ]
+       },
+       "shot": {
+        "precision": 0.7133,
+        "recall": 0.7391,
+        "f1": 0.726,
+        "support": 138,
+        "f1_ci95": [
+         0.6693,
+         0.782
+        ]
+       },
+       "other": {
+        "precision": 0.4505,
+        "recall": 0.0602,
+        "f1": 0.1061,
+        "support": 1363,
+        "f1_ci95": [
+         0.0861,
+         0.1275
+        ]
+       }
+      },
+      "confusion": [
+       [
+        8485,
+        479,
+        26,
+        57
+       ],
+       [
+        334,
+        5325,
+        13,
+        41
+       ],
+       [
+        22,
+        12,
+        102,
+        2
+       ],
+       [
+        1074,
+        205,
+        2,
+        82
+       ]
+      ],
+      "confusion_note": "confusion[i][j] = rows of true class i predicted as class j"
+     },
+     "end_to_end": {
+      "tolerance_s": 0.5,
+      "macro_f1": 0.5375,
+      "macro_f1_ci95": [
+       0.5147,
+       0.5603
+      ],
+      "n_events": 9316,
+      "per_class": {
+       "pass": {
+        "precision": 0.8909,
+        "recall": 0.8849,
+        "f1": 0.8879,
+        "support": 6062,
+        "tp": 5364,
+        "fp": 657,
+        "fn": 698,
+        "f1_ci95": [
+         0.8762,
+         0.8981
+        ]
+       },
+       "shot": {
+        "precision": 0.7343,
+        "recall": 0.614,
+        "f1": 0.6688,
+        "support": 171,
+        "tp": 105,
+        "fp": 38,
+        "fn": 66,
+        "f1_ci95": [
+         0.6031,
+         0.7362
+        ]
+       },
+       "other": {
+        "precision": 0.5,
+        "recall": 0.0295,
+        "f1": 0.0557,
+        "support": 3083,
+        "tp": 91,
+        "fp": 91,
+        "fn": 2992,
+        "f1_ci95": [
+         0.0461,
+         0.0669
+        ]
+       }
+      }
+     },
+     "per_fold": {
+      "J03WPY": {
+       "candidate_macro_f1": 0.6707,
+       "end_to_end_macro_f1": 0.5416,
+       "n_rows": 2340,
+       "n_events": 1361,
+       "fit_seconds": 374.4289
+      },
+      "J03WMX": {
+       "candidate_macro_f1": 0.6203,
+       "end_to_end_macro_f1": 0.4876,
+       "n_rows": 2906,
+       "n_events": 1520,
+       "fit_seconds": 359.7008
+      },
+      "J03WN1": {
+       "candidate_macro_f1": 0.6563,
+       "end_to_end_macro_f1": 0.564,
+       "n_rows": 2123,
+       "n_events": 1185,
+       "fit_seconds": 365.027
+      },
+      "J03WOH": {
+       "candidate_macro_f1": 0.6432,
+       "end_to_end_macro_f1": 0.5264,
+       "n_rows": 1981,
+       "n_events": 1216,
+       "fit_seconds": 398.3402
+      },
+      "J03WOY": {
+       "candidate_macro_f1": 0.6792,
+       "end_to_end_macro_f1": 0.5571,
+       "n_rows": 2147,
+       "n_events": 1334,
+       "fit_seconds": 362.6816
+      },
+      "J03WQQ": {
+       "candidate_macro_f1": 0.6841,
+       "end_to_end_macro_f1": 0.559,
+       "n_rows": 2426,
+       "n_events": 1429,
+       "fit_seconds": 379.7095
+      },
+      "J03WR9": {
+       "candidate_macro_f1": 0.6561,
+       "end_to_end_macro_f1": 0.5282,
+       "n_rows": 2338,
+       "n_events": 1271,
+       "fit_seconds": 369.7859
+      }
+     },
+     "fit_seconds_total": 2609.6738
+    }
+   },
+   "paired": {
+    "tabpfn_minus_xgboost": {
+     "comparison": "tabpfn minus xgboost",
+     "folds": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "candidate_macro_f1": {
+      "tabpfn": 0.6521,
+      "xgboost": 0.6546,
+      "difference": -0.0025,
+      "ci95": [
+       -0.0255,
+       0.0217
+      ],
+      "n_halves": 14
+     },
+     "candidate_pass_f1": {
+      "tabpfn": 0.9037,
+      "xgboost": 0.9022,
+      "difference": 0.0015,
+      "ci95": [
+       -0.0029,
+       0.0061
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_macro_f1": {
+      "tabpfn": 0.5307,
+      "xgboost": 0.5287,
+      "difference": 0.0019,
+      "ci95": [
+       -0.0214,
+       0.0278
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_pass_f1": {
+      "tabpfn": 0.8839,
+      "xgboost": 0.8822,
+      "difference": 0.0017,
+      "ci95": [
+       -0.0026,
+       0.0059
+      ],
+      "n_halves": 14
+     }
+    },
+    "tabpfn_full_minus_tabpfn": {
+     "comparison": "tabpfn_full minus tabpfn",
+     "folds": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "candidate_macro_f1": {
+      "tabpfn_full": 0.6587,
+      "tabpfn": 0.6521,
+      "difference": 0.0065,
+      "ci95": [
+       -0.0101,
+       0.0233
+      ],
+      "n_halves": 14
+     },
+     "candidate_pass_f1": {
+      "tabpfn_full": 0.9076,
+      "tabpfn": 0.9037,
+      "difference": 0.0039,
+      "ci95": [
+       0.0012,
+       0.0066
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_macro_f1": {
+      "tabpfn_full": 0.5375,
+      "tabpfn": 0.5307,
+      "difference": 0.0068,
+      "ci95": [
+       -0.0098,
+       0.0228
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_pass_f1": {
+      "tabpfn_full": 0.8879,
+      "tabpfn": 0.8839,
+      "difference": 0.0039,
+      "ci95": [
+       0.0016,
+       0.0064
+      ],
+      "n_halves": 14
+     }
+    },
+    "tabpfn_full_minus_xgboost": {
+     "comparison": "tabpfn_full minus xgboost",
+     "folds": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "candidate_macro_f1": {
+      "tabpfn_full": 0.6587,
+      "xgboost": 0.6546,
+      "difference": 0.0041,
+      "ci95": [
+       -0.0097,
+       0.0193
+      ],
+      "n_halves": 14
+     },
+     "candidate_pass_f1": {
+      "tabpfn_full": 0.9076,
+      "xgboost": 0.9022,
+      "difference": 0.0054,
+      "ci95": [
+       0.0017,
+       0.0091
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_macro_f1": {
+      "tabpfn_full": 0.5375,
+      "xgboost": 0.5287,
+      "difference": 0.0087,
+      "ci95": [
+       -0.0074,
+       0.0275
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_pass_f1": {
+      "tabpfn_full": 0.8879,
+      "xgboost": 0.8822,
+      "difference": 0.0056,
+      "ci95": [
+       0.0022,
+       0.0092
+      ],
+      "n_halves": 14
+     }
+    }
+   }
+  },
+  "rawclock": {
+   "dataset": {
+    "files": [
+     "data/dataset_rawclock.parquet",
+     "data/events_labelled_rawclock.parquet"
+    ],
+    "n_rows": 16261,
+    "n_matches": 7,
+    "matches": [
+     "J03WPY",
+     "J03WMX",
+     "J03WN1",
+     "J03WOH",
+     "J03WOY",
+     "J03WQQ",
+     "J03WR9"
+    ],
+    "rows_per_match": {
+     "J03WMX": 2906,
+     "J03WN1": 2123,
+     "J03WOH": 1981,
+     "J03WOY": 2147,
+     "J03WPY": 2340,
+     "J03WQQ": 2426,
+     "J03WR9": 2338
+    },
+    "class_counts": {
+     "no_event": 8640,
+     "pass": 5273,
+     "shot": 108,
+     "other": 2240
+    },
+    "n_events": 9316,
+    "events_per_class": {
+     "pass": 6062,
+     "shot": 171,
+     "other": 3083
+    },
+    "tolerance_s": 1.0
+   },
+   "models": {
+    "rules": {
+     "cache_name": "rules-r1-g0ebb23e8-s0",
+     "complete": true,
+     "n_folds_done": 7,
+     "folds_done": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "folds_missing": [],
+     "candidate": {
+      "macro_f1": 0.3805,
+      "macro_f1_ci95": [
+       0.3663,
+       0.3953
+      ],
+      "accuracy": 0.4934,
+      "n": 16261,
+      "per_class": {
+       "no_event": {
+        "precision": 0.6194,
+        "recall": 0.551,
+        "f1": 0.5832,
+        "support": 8640,
+        "f1_ci95": [
+         0.5588,
+         0.6058
+        ]
+       },
+       "pass": {
+        "precision": 0.4172,
+        "recall": 0.4525,
+        "f1": 0.4341,
+        "support": 5273,
+        "f1_ci95": [
+         0.4051,
+         0.4642
+        ]
+       },
+       "shot": {
+        "precision": 0.1389,
+        "recall": 0.1852,
+        "f1": 0.1587,
+        "support": 108,
+        "f1_ci95": [
+         0.1,
+         0.2152
+        ]
+       },
+       "other": {
+        "precision": 0.3158,
+        "recall": 0.3821,
+        "f1": 0.3458,
+        "support": 2240,
+        "f1_ci95": [
+         0.3276,
+         0.3621
+        ]
+       }
+      },
+      "confusion": [
+       [
+        4761,
+        2635,
+        77,
+        1167
+       ],
+       [
+        2184,
+        2386,
+        31,
+        672
+       ],
+       [
+        45,
+        27,
+        20,
+        16
+       ],
+       [
+        697,
+        671,
+        16,
+        856
+       ]
+      ],
+      "confusion_note": "confusion[i][j] = rows of true class i predicted as class j"
+     },
+     "end_to_end": {
+      "tolerance_s": 1.0,
+      "macro_f1": 0.3968,
+      "macro_f1_ci95": [
+       0.3653,
+       0.4277
+      ],
+      "n_events": 9316,
+      "per_class": {
+       "pass": {
+        "precision": 0.5674,
+        "recall": 0.5353,
+        "f1": 0.5509,
+        "support": 6062,
+        "tp": 3245,
+        "fp": 2474,
+        "fn": 2817,
+        "f1_ci95": [
+         0.5106,
+         0.5919
+        ]
+       },
+       "shot": {
+        "precision": 0.2917,
+        "recall": 0.2456,
+        "f1": 0.2667,
+        "support": 171,
+        "tp": 42,
+        "fp": 102,
+        "fn": 129,
+        "f1_ci95": [
+         0.1837,
+         0.3484
+        ]
+       },
+       "other": {
+        "precision": 0.3984,
+        "recall": 0.3503,
+        "f1": 0.3728,
+        "support": 3083,
+        "tp": 1080,
+        "fp": 1631,
+        "fn": 2003,
+        "f1_ci95": [
+         0.3552,
+         0.3893
+        ]
+       }
+      }
+     },
+     "per_fold": {
+      "J03WPY": {
+       "candidate_macro_f1": 0.3811,
+       "end_to_end_macro_f1": 0.4193,
+       "n_rows": 2340,
+       "n_events": 1361,
+       "fit_seconds": 0.0906
+      },
+      "J03WMX": {
+       "candidate_macro_f1": 0.3793,
+       "end_to_end_macro_f1": 0.4086,
+       "n_rows": 2906,
+       "n_events": 1520,
+       "fit_seconds": 0.0856
+      },
+      "J03WN1": {
+       "candidate_macro_f1": 0.4018,
+       "end_to_end_macro_f1": 0.4527,
+       "n_rows": 2123,
+       "n_events": 1185,
+       "fit_seconds": 0.0902
+      },
+      "J03WOH": {
+       "candidate_macro_f1": 0.3397,
+       "end_to_end_macro_f1": 0.3271,
+       "n_rows": 1981,
+       "n_events": 1216,
+       "fit_seconds": 0.1117
+      },
+      "J03WOY": {
+       "candidate_macro_f1": 0.3797,
+       "end_to_end_macro_f1": 0.3893,
+       "n_rows": 2147,
+       "n_events": 1334,
+       "fit_seconds": 0.1089
+      },
+      "J03WQQ": {
+       "candidate_macro_f1": 0.3627,
+       "end_to_end_macro_f1": 0.401,
+       "n_rows": 2426,
+       "n_events": 1429,
+       "fit_seconds": 0.0894
+      },
+      "J03WR9": {
+       "candidate_macro_f1": 0.3902,
+       "end_to_end_macro_f1": 0.3581,
+       "n_rows": 2338,
+       "n_events": 1271,
+       "fit_seconds": 0.1427
+      }
+     },
+     "fit_seconds_total": 0.7191
+    },
+    "xgboost": {
+     "cache_name": "xgboost-3.4.1-gcfb605a1-s0",
+     "complete": true,
+     "n_folds_done": 7,
+     "folds_done": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "folds_missing": [],
+     "candidate": {
+      "macro_f1": 0.3709,
+      "macro_f1_ci95": [
+       0.3542,
+       0.3852
+      ],
+      "accuracy": 0.5574,
+      "n": 16261,
+      "per_class": {
+       "no_event": {
+        "precision": 0.5994,
+        "recall": 0.742,
+        "f1": 0.6631,
+        "support": 8640,
+        "f1_ci95": [
+         0.6533,
+         0.6721
+        ]
+       },
+       "pass": {
+        "precision": 0.4794,
+        "recall": 0.3745,
+        "f1": 0.4205,
+        "support": 5273,
+        "f1_ci95": [
+         0.3912,
+         0.4465
+        ]
+       },
+       "shot": {
+        "precision": 0.0952,
+        "recall": 0.0185,
+        "f1": 0.031,
+        "support": 108,
+        "f1_ci95": [
+         0.0,
+         0.0704
+        ]
+       },
+       "other": {
+        "precision": 0.4744,
+        "recall": 0.3018,
+        "f1": 0.3689,
+        "support": 2240,
+        "f1_ci95": [
+         0.3365,
+         0.3996
+        ]
+       }
+      },
+      "confusion": [
+       [
+        6411,
+        1767,
+        17,
+        445
+       ],
+       [
+        3000,
+        1975,
+        2,
+        296
+       ],
+       [
+        94,
+        4,
+        2,
+        8
+       ],
+       [
+        1190,
+        374,
+        0,
+        676
+       ]
+      ],
+      "confusion_note": "confusion[i][j] = rows of true class i predicted as class j"
+     },
+     "end_to_end": {
+      "tolerance_s": 1.0,
+      "macro_f1": 0.3128,
+      "macro_f1_ci95": [
+       0.2929,
+       0.3331
+      ],
+      "n_events": 9316,
+      "per_class": {
+       "pass": {
+        "precision": 0.6189,
+        "recall": 0.4207,
+        "f1": 0.5009,
+        "support": 6062,
+        "tp": 2550,
+        "fp": 1570,
+        "fn": 3512,
+        "f1_ci95": [
+         0.4851,
+         0.5174
+        ]
+       },
+       "shot": {
+        "precision": 0.3333,
+        "recall": 0.0409,
+        "f1": 0.0729,
+        "support": 171,
+        "tp": 7,
+        "fp": 14,
+        "fn": 164,
+        "f1_ci95": [
+         0.0208,
+         0.1383
+        ]
+       },
+       "other": {
+        "precision": 0.5768,
+        "recall": 0.2666,
+        "f1": 0.3647,
+        "support": 3083,
+        "tp": 822,
+        "fp": 603,
+        "fn": 2261,
+        "f1_ci95": [
+         0.3419,
+         0.3842
+        ]
+       }
+      }
+     },
+     "per_fold": {
+      "J03WPY": {
+       "candidate_macro_f1": 0.3703,
+       "end_to_end_macro_f1": 0.3225,
+       "n_rows": 2340,
+       "n_events": 1361,
+       "fit_seconds": 49.0673
+      },
+      "J03WMX": {
+       "candidate_macro_f1": 0.3702,
+       "end_to_end_macro_f1": 0.3013,
+       "n_rows": 2906,
+       "n_events": 1520,
+       "fit_seconds": 26.1451
+      },
+      "J03WN1": {
+       "candidate_macro_f1": 0.3642,
+       "end_to_end_macro_f1": 0.2865,
+       "n_rows": 2123,
+       "n_events": 1185,
+       "fit_seconds": 26.8052
+      },
+      "J03WOH": {
+       "candidate_macro_f1": 0.3584,
+       "end_to_end_macro_f1": 0.3498,
+       "n_rows": 1981,
+       "n_events": 1216,
+       "fit_seconds": 26.2167
+      },
+      "J03WOY": {
+       "candidate_macro_f1": 0.3948,
+       "end_to_end_macro_f1": 0.3162,
+       "n_rows": 2147,
+       "n_events": 1334,
+       "fit_seconds": 29.6708
+      },
+      "J03WQQ": {
+       "candidate_macro_f1": 0.3626,
+       "end_to_end_macro_f1": 0.274,
+       "n_rows": 2426,
+       "n_events": 1429,
+       "fit_seconds": 25.376
+      },
+      "J03WR9": {
+       "candidate_macro_f1": 0.3755,
+       "end_to_end_macro_f1": 0.319,
+       "n_rows": 2338,
+       "n_events": 1271,
+       "fit_seconds": 27.1027
+      }
+     },
+     "fit_seconds_total": 210.3838
+    },
+    "tabpfn": {
+     "cache_name": "tabpfn-10.3.0-tabpfn-v3.5-20260909-cap3000-s0",
+     "complete": true,
+     "n_folds_done": 7,
+     "folds_done": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "folds_missing": [],
+     "candidate": {
+      "macro_f1": 0.3666,
+      "macro_f1_ci95": [
+       0.3514,
+       0.3844
+      ],
+      "accuracy": 0.5548,
+      "n": 16261,
+      "per_class": {
+       "no_event": {
+        "precision": 0.5921,
+        "recall": 0.749,
+        "f1": 0.6614,
+        "support": 8640,
+        "f1_ci95": [
+         0.6511,
+         0.6722
+        ]
+       },
+       "pass": {
+        "precision": 0.4795,
+        "recall": 0.3618,
+        "f1": 0.4125,
+        "support": 5273,
+        "f1_ci95": [
+         0.3974,
+         0.4269
+        ]
+       },
+       "shot": {
+        "precision": 0.3333,
+        "recall": 0.0185,
+        "f1": 0.0351,
+        "support": 108,
+        "f1_ci95": [
+         0.0,
+         0.1062
+        ]
+       },
+       "other": {
+        "precision": 0.4759,
+        "recall": 0.2862,
+        "f1": 0.3574,
+        "support": 2240,
+        "f1_ci95": [
+         0.3296,
+         0.3875
+        ]
+       }
+      },
+      "confusion": [
+       [
+        6471,
+        1722,
+        3,
+        444
+       ],
+       [
+        3107,
+        1908,
+        1,
+        257
+       ],
+       [
+        98,
+        3,
+        2,
+        5
+       ],
+       [
+        1253,
+        346,
+        0,
+        641
+       ]
+      ],
+      "confusion_note": "confusion[i][j] = rows of true class i predicted as class j"
+     },
+     "end_to_end": {
+      "tolerance_s": 1.0,
+      "macro_f1": 0.3035,
+      "macro_f1_ci95": [
+       0.2863,
+       0.3235
+      ],
+      "n_events": 9316,
+      "per_class": {
+       "pass": {
+        "precision": 0.6263,
+        "recall": 0.4111,
+        "f1": 0.4964,
+        "support": 6062,
+        "tp": 2492,
+        "fp": 1487,
+        "fn": 3570,
+        "f1_ci95": [
+         0.4791,
+         0.5109
+        ]
+       },
+       "shot": {
+        "precision": 0.8333,
+        "recall": 0.0292,
+        "f1": 0.0565,
+        "support": 171,
+        "tp": 5,
+        "fp": 1,
+        "fn": 166,
+        "f1_ci95": [
+         0.0,
+         0.117
+        ]
+       },
+       "other": {
+        "precision": 0.588,
+        "recall": 0.2569,
+        "f1": 0.3576,
+        "support": 3083,
+        "tp": 792,
+        "fp": 555,
+        "fn": 2291,
+        "f1_ci95": [
+         0.3309,
+         0.3788
+        ]
+       }
+      }
+     },
+     "per_fold": {
+      "J03WPY": {
+       "candidate_macro_f1": 0.3725,
+       "end_to_end_macro_f1": 0.2858,
+       "n_rows": 2340,
+       "n_events": 1361,
+       "fit_seconds": 89.5746
+      },
+      "J03WMX": {
+       "candidate_macro_f1": 0.3469,
+       "end_to_end_macro_f1": 0.3,
+       "n_rows": 2906,
+       "n_events": 1520,
+       "fit_seconds": 95.5349
+      },
+      "J03WN1": {
+       "candidate_macro_f1": 0.363,
+       "end_to_end_macro_f1": 0.3499,
+       "n_rows": 2123,
+       "n_events": 1185,
+       "fit_seconds": 83.9639
+      },
+      "J03WOH": {
+       "candidate_macro_f1": 0.3751,
+       "end_to_end_macro_f1": 0.2953,
+       "n_rows": 1981,
+       "n_events": 1216,
+       "fit_seconds": 85.4836
+      },
+      "J03WOY": {
+       "candidate_macro_f1": 0.3812,
+       "end_to_end_macro_f1": 0.3069,
+       "n_rows": 2147,
+       "n_events": 1334,
+       "fit_seconds": 91.7007
+      },
+      "J03WQQ": {
+       "candidate_macro_f1": 0.3393,
+       "end_to_end_macro_f1": 0.266,
+       "n_rows": 2426,
+       "n_events": 1429,
+       "fit_seconds": 95.3901
+      },
+      "J03WR9": {
+       "candidate_macro_f1": 0.3691,
+       "end_to_end_macro_f1": 0.307,
+       "n_rows": 2338,
+       "n_events": 1271,
+       "fit_seconds": 92.2934
+      }
+     },
+     "fit_seconds_total": 633.9412
+    }
+   },
+   "paired": {
+    "tabpfn_minus_xgboost": {
+     "comparison": "tabpfn minus xgboost",
+     "folds": [
+      "J03WPY",
+      "J03WMX",
+      "J03WN1",
+      "J03WOH",
+      "J03WOY",
+      "J03WQQ",
+      "J03WR9"
+     ],
+     "candidate_macro_f1": {
+      "tabpfn": 0.3666,
+      "xgboost": 0.3709,
+      "difference": -0.0043,
+      "ci95": [
+       -0.0231,
+       0.0195
+      ],
+      "n_halves": 14
+     },
+     "candidate_pass_f1": {
+      "tabpfn": 0.4125,
+      "xgboost": 0.4205,
+      "difference": -0.0081,
+      "ci95": [
+       -0.0261,
+       0.0127
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_macro_f1": {
+      "tabpfn": 0.3035,
+      "xgboost": 0.3128,
+      "difference": -0.0094,
+      "ci95": [
+       -0.0305,
+       0.014
+      ],
+      "n_halves": 14
+     },
+     "end_to_end_pass_f1": {
+      "tabpfn": 0.4964,
+      "xgboost": 0.5009,
+      "difference": -0.0045,
+      "ci95": [
+       -0.0202,
+       0.0124
+      ],
+      "n_halves": 14
+     }
+    }
+   }
+  }
+ },
+ "missing": []
+}
