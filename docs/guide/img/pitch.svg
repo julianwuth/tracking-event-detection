@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420" role="img" aria-label="Pitch diagram: x from -52.5 to +52.5 m along the length, y from -34 to +34 m across the width, origin at the centre spot, home team attacks towards +x">
+  <rect x="0" y="0" width="600" height="420" fill="#ffffff"/>
+  <rect x="50" y="40" width="500" height="324" fill="#e2efe7" stroke="#17211c" stroke-width="1.5"/>
+  <line x1="300" y1="40" x2="300" y2="364" stroke="#17211c" stroke-width="1.5"/>
+  <circle cx="300" cy="202" r="43.6" fill="none" stroke="#17211c" stroke-width="1.5"/>
+  <circle cx="300" cy="202" r="3.5" fill="#17211c"/>
+  <rect x="50" y="106" width="78.6" height="192" fill="none" stroke="#17211c" stroke-width="1.5"/>
+  <rect x="471.4" y="106" width="78.6" height="192" fill="none" stroke="#17211c" stroke-width="1.5"/>
+  <rect x="50" y="158.4" width="26.2" height="87.2" fill="none" stroke="#17211c" stroke-width="1.5"/>
+  <rect x="523.8" y="158.4" width="26.2" height="87.2" fill="none" stroke="#17211c" stroke-width="1.5"/>
+  <line x1="330" y1="150" x2="440" y2="150" stroke="#0a6a3b" stroke-width="2.5"/>
+  <path d="M440 150 l-12 -6 v12 z" fill="#0a6a3b"/>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#58655e">
+    <text x="385" y="138" text-anchor="middle" font-size="14" fill="#0a6a3b">home attacks towards +x</text>
+    <text x="308" y="222" fill="#17211c">(0, 0)</text>
+    <text x="50" y="388" text-anchor="middle">x = -52.5</text>
+    <text x="300" y="388" text-anchor="middle">x = 0</text>
+    <text x="550" y="388" text-anchor="middle">x = +52.5</text>
+    <text x="300" y="410" text-anchor="middle">length 105 m</text>
+    <text x="44" y="368" text-anchor="end">-34</text>
+    <text x="44" y="207" text-anchor="end">y 0</text>
+    <text x="44" y="46" text-anchor="end">+34</text>
+    <text x="62" y="60">home goal</text>
+    <text x="538" y="60" text-anchor="end">away goal</text>
+    <text x="300" y="28" text-anchor="middle">width 68 m, y points up</text>
+  </g>
+</svg>
