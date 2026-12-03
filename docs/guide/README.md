@@ -2,11 +2,11 @@
 
 Every function, class and method of this repository, explained in plain words. Each entry says what the code does, then shows a small input and the output the code really produced for it, with the steps in between where they help.
 
-- **419** functions, classes and methods
-- **587** examples executed against the code
-- **391** tests and test helpers summarised, one line each
+- **423** functions, classes and methods
+- **593** examples executed against the code
+- **396** tests and test helpers summarised, one line each
 
-The pages are generated: see [How this guide is built](#how-this-guide-is-built). Line numbers and source links refer to the code as of commit `75b789b`.
+The pages are generated: see [How this guide is built](#how-this-guide-is-built). Line numbers and source links refer to the code as of commit `af40cc1`.
 
 ## Where to start
 
@@ -54,7 +54,7 @@ All pages:
 | [`evaluate`](evaluate.md) | `src/tracking_events/evaluate.py` | Splits, scores and confidence intervals | 30 |
 | [`run_experiments`](run_experiments.md) | `src/tracking_events/run_experiments.py` | Run every experiment, write results | 63 |
 | [`visualize`](visualize.md) | `src/tracking_events/visualize.py` | Figures and the pitch animation | 78 |
-| [`readme_tables`](readme_tables.md) | `src/tracking_events/readme_tables.py` | Regenerate the README numbers | 98 |
+| [`readme_tables`](readme_tables.md) | `src/tracking_events/readme_tables.py` | Regenerate the README numbers | 102 |
 | [`preflight`](preflight.md) | `scripts/preflight.py` | Check data and TabPFN are reachable | 2 |
 | [`preflight_timing`](preflight_timing.md) | `scripts/preflight_timing.py` | Time TabPFN on CPU | 1 |
 | [`run_full`](run_full.md) | `scripts/run_full.sh` | Run all experiment stages in order | 1 |

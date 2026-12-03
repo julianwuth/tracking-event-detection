@@ -17,8 +17,11 @@ exits 1; malformed markers (unclosed, duplicated) exit 2.
 Rules the blocks follow
 -----------------------
 * Numbers are read from the JSON files, never typed in. Rendering is deterministic
-  (no clock, no randomness); the only timestamp shown is ``generated_at`` from
-  ``run_config.json``.
+  (no clock, no randomness), and no timestamp of the run is shown.
+* The ``summary`` block at the top of the README is the short version: the setup in a few
+  bullets, one table of end-to-end F1 (point estimates only) and one-line takeaways, each
+  worded by an explicit rule (see ``summary_lines``). The ``headline`` block below it
+  carries the intervals and the paired comparisons.
 * Partial results are visibly partial: a model or stage that has not run renders
   as "not yet run", a model with missing folds as "running: k of 7 folds", and the
   learning-curve block states how many of the planned repeats it is based on.
@@ -1140,10 +1143,9 @@ def headline_lines(res: Results) -> list[str]:
     cap = _cap(res)
     lines: list[str] = []
     vb = lomo_variant(res, "synced")
-    gen = _get(res.get("config"), "generated_at")
     missing = missing_items(res)
-    status = f"*Result files generated {gen}." if gen else "*Result files: no `run_config.json` yet."
-    status += " Brackets: bootstrap 95% intervals over match halves."
+    status = "*" if res.get("config") is not None else "*Result files: no `run_config.json` yet. "
+    status += "Brackets: bootstrap 95% intervals over match halves."
     if missing:
         status += f" Still missing: {len(missing)} item(s) of the planned run; see the notes under each table.*"
     else:
@@ -1275,6 +1277,149 @@ def other_headline(vb: Json, cap: int) -> str:
 
 def block_headline(res: Results) -> str:
     return "\n".join(headline_lines(res))
+
+
+def _summary_takeaways(res: Results, vb: Json, cap: int) -> list[str]:
+    """The one-line takeaways under the summary table, each worded by a rule.
+
+    * Passes: "detected well / moderately well / poorly" by the best learned model's
+      end-to-end pass F1 (``_quality_word``); the learned models' range and the rules' F1.
+    * Shots: the best learned model's F1 with its interval and the number of labelled shots.
+    * "Other": "essentially undetected" under the rule of ``other_headline``, else the range.
+    * TabPFN vs XGBoost: "no clear difference" only if the paired 95% interval contains 0
+      for every metric of the paired record; otherwise it points to the paired table.
+    * Data efficiency: the sizes of the curve by rows where TabPFN's mean macro F1 is
+      above / below XGBoost's (``compare_sizes``).
+    """
+    learned = [
+        (n, mm) for n in LOMO_MODELS if n != "rules"
+        for st_, mm in [model_state(vb, n)] if st_ == "complete" and mm is not None
+    ]
+    rules = model_state(vb, "rules")[1] if model_state(vb, "rules")[0] == "complete" else None
+    out: list[str] = []
+
+    def f1s(cls: str) -> list[float]:
+        vals = [_num(_class_f1(mm, "end_to_end", cls)[0]) for _, mm in learned]
+        return [v for v in vals if v is not None]
+
+    pass_f1 = f1s("pass")
+    if pass_f1:
+        rules_txt = ""
+        if rules is not None:
+            rules_txt = f", the rule baseline {fmt(_class_f1(rules, 'end_to_end', 'pass')[0])}"
+        out.append(
+            f"- **Passes are detected {_quality_word(max(pass_f1))}:** the learned models reach "
+            f"F1 {_range(pass_f1)}{rules_txt}."
+        )
+    shot = _best_model({"models": dict(learned)}, "end_to_end", "shot")
+    if shot is not None:
+        n_shots = _get(vb, "dataset", "events_per_class", "shot")
+        out.append(
+            f"- **Shots are uncertain:** only {fmt_int(n_shots)} labelled shots; the best model, "
+            f"{model_label(shot[0], cap)}, reaches F1 "
+            f"{fmt_val_ci(*_class_f1(shot[1], 'end_to_end', 'shot'))} (bootstrap 95% interval)."
+        )
+    recalls = [_num(_get(mm, "end_to_end", "per_class", "other", "recall")) for _, mm in learned]
+    other_f1 = f1s("other")
+    if other_f1 and all(r is not None for r in recalls):
+        if max(r for r in recalls if r is not None) < UNDETECTED_RECALL:
+            out.append(
+                f"- **\"Other\" events are essentially undetected by the learned models** "
+                f"(F1 {_range(other_f1)}): {OTHER_DESC}."
+            )
+        else:
+            out.append(f"- **\"Other\" events** ({OTHER_DESC}): the learned models reach F1 "
+                       f"{_range(other_f1)}.")
+    paired = _get(vb, "paired", "tabpfn_minus_xgboost")
+    verdicts = [_paired_verdict(_get(paired, k)) for k, _ in PAIRED_METRICS]
+    verdicts = [v for v in verdicts if v is not None]
+    tab = model_label("tabpfn", cap)
+    if verdicts:
+        if all(v == "none" for v in verdicts):
+            out.append(
+                f"- **TabPFN and XGBoost are level with all training data:** no clear difference "
+                f"between {tab} and XGBoost on any metric (paired 95% intervals contain 0)."
+            )
+        else:
+            out.append(
+                f"- **TabPFN and XGBoost differ on some metrics with all training data:** see "
+                f"the [paired differences](#paired-differences) of {tab} and XGBoost."
+            )
+    st = curve_stats(res, "rows")
+    if st is not None and st.repeats:
+        cmp = compare_sizes(st, "macro")
+        bits = []
+        if cmp["above"]:
+            group = _size_group("rows", cmp["above"], st.sizes)
+            bits.append(f"{tab} has the higher mean macro F1 {group}")
+        if cmp["below"]:
+            verb = "XGBoost" if bits else "XGBoost has the higher mean macro F1"
+            group = _size_group("rows", cmp["below"], st.sizes)
+            bits.append(f"{verb} {group}".replace("at all rows", "with all training rows"))
+        if bits:
+            out.append(
+                f"- **Data efficiency:** in the learning curve by training rows (candidate "
+                f"level), {_join(bits)}."
+            )
+    return out
+
+
+def summary_lines(res: Results) -> list[str]:
+    """The short version at the top of the README: setup, one table, one-line takeaways.
+
+    Setup bullets take their counts from ``lomo_metrics.json`` (labelled events, candidates)
+    and ``run_config.json`` (number of features, context cap). The table shows end-to-end
+    F1 on the primary ``synced`` labels as point estimates only; a model that has not
+    finished every fold shows its state instead. The takeaways follow the rules of
+    ``_summary_takeaways``; the caveat line is fixed text.
+    """
+    vb = lomo_variant(res, "synced")
+    if vb is None:
+        return ["*Leave-one-match-out results: not yet run.*"]
+    cap = _cap(res)
+    ds = _get(vb, "dataset", default={}) or {}
+    ev = ds.get("events_per_class", {}) or {}
+    n_feat = len(_get(res.get("config"), "feature_names", default=[]) or [])
+    feat_txt = f"{n_feat} features" if n_feat else "features"
+    tol = fmt(ds.get("tolerance_s"), 1)
+    task = ("- **Task:** detect passes, shots and other on-ball events from player and ball "
+            "tracking alone, without the event feed.")
+    data = (f"- **Data:** {ds.get('n_matches', N_MATCHES)} open Bundesliga and 2. Bundesliga "
+            f"matches with 25 fps tracking; {fmt_int(ds.get('n_events'))} labelled events "
+            f"({fmt_int(ev.get('pass'))} passes, {fmt_int(ev.get('shot'))} shots, "
+            f"{fmt_int(ev.get('other'))} other).")
+    pipeline = (f"- **Pipeline:** physics rules propose ball-touch moments "
+                f"({fmt_int(ds.get('n_rows'))} candidates); {feat_txt} from the tracking "
+                "describe each one; a classifier labels it pass, shot, other or no event.")
+    models = (f"- **Models:** a rule baseline, XGBoost, and TabPFN on CPU with a {cap:,}-row "
+              "context and with the full context.")
+    evaluation = ("- **Evaluation:** leave-one-match-out. End-to-end F1: a labelled event counts "
+                  f"as found when a detection of the right class lies within {tol} s of it.")
+    lines = [
+        "**Setup**", "", task, data, pipeline, models, evaluation, "",
+        "**Main results** (end-to-end F1, each match predicted by models trained on the others):",
+        "",
+    ]
+    rows = []
+    for name in LOMO_MODELS:
+        state, m = model_state(vb, name)
+        if state != "complete" or m is None:
+            rows.append([model_label(name, cap), *([_state_cell(state, m)] * 3)])
+            continue
+        rows.append([model_label(name, cap),
+                     *[fmt(_class_f1(m, "end_to_end", c)[0]) for c in ("pass", "shot", "other")]])
+    lines += table(["Model", "Pass", "Shot", "Other"], rows)
+    lines.append("")
+    lines += _summary_takeaways(res, vb, cap)
+    lines.append(
+        "- **Caveat:** these scores use labels moved onto the kick in the tracking; see "
+        "[what to take from it, and what not to](#what-to-take-from-it-and-what-not-to)."
+    )
+    return lines
+
+
+def block_summary(res: Results) -> str:
+    return "\n".join(summary_lines(res))
 
 
 def block_lomo_table(res: Results) -> str:
@@ -2044,23 +2189,23 @@ def block_setup_table(res: Results) -> str:
     for s in stages:
         t = times.get(s)
         if isinstance(t, Mapping):
-            trows.append([f"`{s}`", fmt_seconds(t.get("total_seconds")), fmt_int(t.get("runs")),
-                          str(t.get("last_finished", ""))])
+            trows.append([f"`{s}`", fmt_seconds(t.get("total_seconds")), fmt_int(t.get("runs"))])
         else:
-            trows.append([f"`{s}`", "not yet run", "", ""])
+            trows.append([f"`{s}`", "not yet run", ""])
     out.append("Measured wall time per stage of `scripts/run_full.sh` on this machine "
                "(summed over runs of the stage; a stage run twice, e.g. learning curves extended "
                "from 3 to 10 repeats, adds up):")
     out.append("")
-    out += table(["Stage", "Wall time", "Runs", "Last finished (UTC)"], trows, "lrrl")
+    out += table(["Stage", "Wall time", "Runs"], trows, "lrr")
     total = sum(float(_get(times, s, "total_seconds", default=0) or 0) for s in stages)
     out.append("")
     lead = "Total so far" if missing_items(res) else "Total"
-    out.append(f"*{lead}: {fmt_seconds(total)}. Results generated {cfg.get('generated_at')}.*")
+    out.append(f"*{lead}: {fmt_seconds(total)}.*")
     return "\n".join(out)
 
 
 BLOCKS: dict[str, Callable[[Results], str]] = {
+    "summary": block_summary,
     "headline": block_headline,
     "lomo_table": block_lomo_table,
     "paired_table": block_paired_table,

@@ -1,7 +1,7 @@
 # MODULE src/tracking_events/readme_tables.py
 
 This is the third part of the module that regenerates every number, table and result sentence of
-`README.md` from `results/*.json`. It covers the headline block, the nine block builders (one per
+`README.md` from `results/*.json`. It covers the headline and summary blocks, the ten block builders (one per
 generated region of the README), the code that swaps the text between the
 `<!-- BEGIN GENERATED: name -->` and `<!-- END GENERATED: name -->` markers, and the command line
 with `--check`.
@@ -72,7 +72,7 @@ def mini_lomo(synced, rawclock):
 ```
 
 ## ENTRY missing_items
-line: 1129
+line: 1132
 kind: function
 
 Returns the list of things the planned experiment run has not produced yet, as the result files
@@ -103,7 +103,7 @@ as missing") and `block_setup_table` (the wall-time total is labelled "Total so 
 something is missing).
 
 ## ENTRY headline_lines
-line: 1138
+line: 1141
 kind: function
 
 Builds the summary at the top of the README: one status line and up to five bullets that answer
@@ -127,8 +127,9 @@ Terms used in the bullets:
 
 **How it works.**
 
-1. Status line: the time stamp `generated_at` from `run_config.json`, and whether
-   `missing_items` lists anything. Then one empty line.
+1. Status line: what the brackets mean, and whether `missing_items` lists anything. It starts
+   with a note if `run_config.json` does not exist. No time stamp of the run is shown. Then one
+   empty line.
 2. If `lomo_metrics.json` has no `synced` label variant, one bullet "Leave-one-match-out results:
    not yet run." is added and the function stops.
 3. Pass bullet, written by `pass_headline`.
@@ -205,7 +206,7 @@ output for no result files at all.
 has 777 characters.
 
 ## ENTRY _range
-line: 1230
+line: 1232
 kind: function
 
 Formats the smallest and largest of some numbers as a range with two decimals, such as
@@ -220,7 +221,7 @@ print(rt._range([0.2]))
 **Used by:** `other_headline`, for the recall range and the F1 range of the learned models.
 
 ## ENTRY other_headline
-line: 1235
+line: 1237
 kind: function
 
 Writes the headline bullet about the class "other" (duels, tackles, clearances and similar ball
@@ -274,7 +275,7 @@ show(rt.other_headline(vb, 3000))
 **Used by:** `headline_lines`.
 
 ## ENTRY block_headline
-line: 1276
+line: 1278
 kind: function
 
 Returns the `headline` region of the README as one string: the lines of `headline_lines` joined
@@ -294,8 +295,136 @@ show(block, first=3)
 
 **Used by:** `render_blocks`, through the registry `BLOCKS` (name `headline`).
 
+## ENTRY _summary_takeaways
+line: 1282
+kind: function
+
+Writes the one-line takeaways under the table of the `summary` region. Each line is worded by a
+rule, so that it stays true when the result files change.
+
+**Parameters**
+
+- `res`: the parsed result files (the learning-curve file is read for the last line).
+- `vb`: the `synced` variant of `lomo_metrics.json`.
+- `cap`: the TabPFN context cap, for the model label.
+
+**Returns** a list of markdown bullets. A bullet whose inputs are missing is left out.
+
+**How it works.**
+
+1. Passes: the word after "detected" comes from `_quality_word` applied to the best learned
+   model's end-to-end pass F1. The bullet gives the range over the learned models (`_range`) and
+   the F1 of the rule baseline.
+2. Shots: the learned model with the highest end-to-end shot F1, with its bootstrap interval, and
+   the number of labelled shots.
+3. "Other": the same rule as `other_headline`. If every learned model's end-to-end recall is
+   below `UNDETECTED_RECALL`, the class is "essentially undetected"; otherwise only the F1 range
+   is stated.
+4. TabPFN against XGBoost: "level with all training data" only if `_paired_verdict` is "none" for
+   every metric of the paired record (each paired 95% interval contains 0). Otherwise the bullet
+   says the two differ on some metrics and links to the paired table.
+5. Data efficiency: `compare_sizes` on the curve by rows gives the sizes where TabPFN's mean
+   macro F1 is above and below XGBoost's; `_size_group` words them.
+
+```python run
+vb = rt.lomo_variant(res, "synced")
+for line in rt._summary_takeaways(res, vb, 3000):
+    show(line)
+```
+
+The fourth bullet changes when one paired interval no longer contains 0:
+
+```python run
+lomo = edited("lomo")
+rec = lomo["variants"]["synced"]["paired"]["tabpfn_minus_xgboost"]["end_to_end_pass_f1"]
+rec["difference"], rec["ci95"] = 0.02, [0.01, 0.03]
+show(rt._summary_takeaways(with_files(lomo=lomo), lomo["variants"]["synced"], 3000)[3])
+```
+
+**Used by:** `summary_lines`.
+
+## ENTRY _summary_takeaways.f1s
+line: 1301
+kind: nested
+
+Returns the end-to-end F1 of one class (`"pass"`, `"shot"` or `"other"`) for every learned model
+that has finished all folds, leaving out values that are missing. It is defined inside
+`_summary_takeaways` because it reads the list of learned models collected there.
+
+A nested function cannot be imported, so the example reaches it through its parent: the range
+in the pass bullet is the smallest and the largest of these values.
+
+```python run
+vb = rt.lomo_variant(res, "synced")
+for name in ("xgboost", "tabpfn", "tabpfn_full"):
+    print(f"{name:12s} end-to-end pass F1 {rt._class_f1(vb['models'][name], 'end_to_end', 'pass')[0]}")
+print()
+show(rt._summary_takeaways(res, vb, 3000)[0])
+```
+
+**Used by:** `_summary_takeaways` only.
+
+## ENTRY summary_lines
+line: 1367
+kind: function
+
+Builds the lines of the `summary` region, the short version at the top of the README. A reader
+who stops after this region knows the setup and the main results.
+
+**Returns** a list of markdown lines. `block_summary` joins them.
+
+**How it works.**
+
+1. Without a `synced` variant in `lomo_metrics.json` the result is one line, "Leave-one-match-out
+   results: not yet run."
+2. Five setup bullets: task, data, pipeline, models, evaluation. The counts of labelled events
+   and candidates and the tolerance come from the `dataset` part of `lomo_metrics.json`, the
+   number of features and the context cap from `run_config.json`.
+3. One table of end-to-end F1 for pass, shot and "other", one row per model. It shows point
+   estimates only; the intervals are in the `headline` and `lomo_table` regions. A model that has
+   not finished every fold shows its state instead (`_state_cell`).
+4. The takeaways of `_summary_takeaways`, then one fixed caveat line that links to the README
+   section on what to take from the results.
+
+```python run
+lines = rt.summary_lines(res)
+for i, line in enumerate(lines):
+    print(f"{i:2d}", line[:90] + ("..." if len(line) > 90 else ""))
+```
+
+Partial results are stated as partial. Here the uncapped TabPFN is removed from a copy of the
+real file; with no result files at all there is a single line.
+
+```python run
+lomo = edited("lomo")
+del lomo["variants"]["synced"]["models"]["tabpfn_full"]
+show(rt.summary_lines(with_files(lomo=lomo))[15])
+print()
+show("\n".join(rt.summary_lines(Results({}))))
+```
+
+**Used by:** `block_summary`.
+
+## ENTRY block_summary
+line: 1421
+kind: function
+
+Returns the `summary` region of the README as one string: the lines of `summary_lines` joined
+with newlines.
+
+```python run
+block = rt.block_summary(res)
+readme = Path("README.md").read_text(encoding="utf-8")
+region = next(r for r in rt.find_regions(readme) if r.name == "summary")
+print("same as the text between the markers in README.md:",
+      readme[region.start:region.end].strip() == block)
+print("first region of the README:", rt.find_regions(readme)[0].name)
+```
+
+**Used by:** `render_blocks`, through the registry `BLOCKS` (name `summary`).
+
 ## ENTRY block_lomo_table
-line: 1280
+line: 1425
 kind: function
 
 Builds the main results table of the README (region `lomo_table`): F1 per class and macro F1 for
@@ -343,7 +472,7 @@ print(rt.block_lomo_table(with_files(lomo=None)))
 **Used by:** `render_blocks`, through `BLOCKS` (name `lomo_table`).
 
 ## ENTRY block_paired_table
-line: 1334
+line: 1479
 kind: function
 
 Builds the table of paired model differences (region `paired_table`). A *paired difference* is
@@ -389,7 +518,7 @@ show("\n".join(text.splitlines()[-3:]))
 **Used by:** `render_blocks`, through `BLOCKS` (name `paired_table`).
 
 ## ENTRY block_learning_curve_table
-line: 1397
+line: 1542
 kind: function
 
 Builds the learning-curve tables (region `learning_curve_table`): how the scores grow with the
@@ -460,7 +589,7 @@ per-repeat rows because the file's own summary covers ten repeats.
 **Used by:** `render_blocks`, through `BLOCKS` (name `learning_curve_table`).
 
 ## ENTRY _recall_row
-line: 1485
+line: 1630
 kind: function
 
 Looks up one recall value in a list of records from `candidate_recall.json`. Each record there
@@ -491,7 +620,7 @@ print("real file, raw event clock, passes and shots within 0.5 s:",
 `heldout_offset_line`.
 
 ## ENTRY _variant_row
-line: 1497
+line: 1642
 kind: function
 
 Looks up one pooled value in the `variants.<name>.rows` list of `candidate_recall.json`. Those
@@ -518,7 +647,7 @@ print("real file:", rt._variant_row(real, "matching_rate", "other"))
 receive their own candidate, 44.2% on the real data).
 
 ## ENTRY VariantLeads
-line: 1513
+line: 1658
 kind: class
 
 A small record that answers, for one label variant, "who scores highest on each of the four
@@ -550,7 +679,7 @@ print("metrics led by a learned model:", leads.metrics("learned"))
 **Used by:** `_variant_leads` creates it; `ranking_sentence` turns it into words.
 
 ## ENTRY VariantLeads.metrics
-line: 1522
+line: 1667
 kind: method
 
 Returns the labels of the metrics that have the given status (`'rules'`, `'level'` or
@@ -568,7 +697,7 @@ On the real `rawclock` results the rule baseline leads on all four metrics.
 **Used by:** `ranking_sentence`, which counts the metrics per status and lists their names.
 
 ## ENTRY _variant_leads
-line: 1526
+line: 1671
 kind: function
 
 Compares the rule baseline with the learned models on one label variant and records the leader
@@ -609,7 +738,7 @@ learned models share the top value. On candidate macro F1 the rules are ahead (0
 not run on the `rawclock` labels.
 
 ## ENTRY ranking_sentence
-line: 1547
+line: 1692
 kind: function
 
 Writes the sentences under the label-variants table that say which model scores highest on each
@@ -676,7 +805,7 @@ larger than the bootstrap uncertainty; the sentence itself starts with "Ranking 
 estimate (to 3 decimals)" for that reason.
 
 ## ENTRY ranking_sentence.who
-line: 1562
+line: 1707
 kind: nested
 
 Produces the parenthesis that names the leading learned models, such as "TabPFN (3,000-row
@@ -709,7 +838,7 @@ form one group marked "(level)".
 **Used by:** `ranking_sentence` only.
 
 ## ENTRY _crossfit_row
-line: 1604
+line: 1749
 kind: function
 
 Picks one record out of the `clock_crossfit` list of `candidate_recall.json`. That list holds
@@ -729,7 +858,7 @@ print(rt._crossfit_row(rows, lambda c: c == "per week"), rt._crossfit_row(None, 
 **Used by:** `heldout_offset_line`, with exactly the two tests shown.
 
 ## ENTRY _offset_spread
-line: 1611
+line: 1756
 kind: function
 
 Summarises how far the event clock is off the tracking clock. For every match,
@@ -757,7 +886,7 @@ between its halves (0.80 s); match C has one half only and does not enter the ga
 two halves of one match differ by up to 1.60 s").
 
 ## ENTRY block_variants_table
-line: 1625
+line: 1770
 kind: function
 
 Builds the README region `variants_table`, which documents the label-clock problem: the time
@@ -810,7 +939,7 @@ print(rt.block_variants_table(Results({})))
 **Used by:** `render_blocks`, through `BLOCKS` (name `variants_table`).
 
 ## ENTRY _pass_count
-line: 1744
+line: 1889
 kind: function
 
 Returns how many passes a pooled recall record covers: the `n_events` field of the record with
@@ -825,7 +954,7 @@ print(rt._pass_count(aligned, 0.5), rt._pass_count(aligned, 1.0), rt._pass_count
 6,062 passes as the held-out recall before the two are compared.
 
 ## ENTRY heldout_offset_line
-line: 1753
+line: 1898
 kind: function
 
 Writes the bullet that checks whether the per-half clock offset flatters the candidate recall.
@@ -888,7 +1017,7 @@ In the second case no in-sample value is printed and no conclusion is drawn.
 **Used by:** `block_variants_table`.
 
 ## ENTRY unsynced_matched
-line: 1796
+line: 1941
 kind: function
 
 Derives two counts that no result file stores directly: how many passes and shots could *not* be
@@ -927,7 +1056,7 @@ matched anyway.
 synchronised, 216 are still matched to a candidate by time ...").
 
 ## ENTRY block_per_class_table
-line: 1826
+line: 1971
 kind: function
 
 Builds the region `per_class_table`: precision, recall and F1 for every class and model under
@@ -956,7 +1085,7 @@ recall of 0.03 to 0.05.
 **Used by:** `render_blocks`, through `BLOCKS` (name `per_class_table`).
 
 ## ENTRY block_data_table
-line: 1869
+line: 2014
 kind: function
 
 Builds the region `data_table`: one row per match with its teams, the number of tracking frames
@@ -992,7 +1121,7 @@ and the two bullets with class counts disappear.
 **Used by:** `render_blocks`, through `BLOCKS` (name `data_table`).
 
 ## ENTRY block_error_analysis
-line: 1937
+line: 2082
 kind: function
 
 Builds the region `error_analysis`: where XGBoost and the capped TabPFN disagree on the same
@@ -1026,7 +1155,7 @@ print(rt.block_error_analysis(with_files(errors=None)))
 **Used by:** `render_blocks`, through `BLOCKS` (name `error_analysis`).
 
 ## ENTRY block_setup_table
-line: 2000
+line: 2145
 kind: function
 
 Builds the region `setup_table`: the configuration of the run that produced the results, read
@@ -1060,7 +1189,7 @@ sum of both runs.
 **Used by:** `render_blocks`, through `BLOCKS` (name `setup_table`).
 
 ## ENTRY render_blocks
-line: 2076
+line: 2221
 kind: function
 
 Renders all generated regions at once. `BLOCKS` is the registry that maps a region name to its
@@ -1069,6 +1198,7 @@ builder function; `render_blocks` calls every builder with the parsed result fil
 
 | Region name | Builder |
 | --- | --- |
+| `summary` | `block_summary` |
 | `headline` | `block_headline` |
 | `lomo_table` | `block_lomo_table` |
 | `paired_table` | `block_paired_table` |
@@ -1098,7 +1228,7 @@ what is not there yet.
 **Used by:** `run`.
 
 ## ENTRY MarkerError
-line: 2085
+line: 2230
 kind: class
 
 The error raised when the region markers of a README are malformed: a `BEGIN` marker without its
@@ -1116,7 +1246,7 @@ print("is a ValueError:", issubclass(rt.MarkerError, ValueError))
 **Used by:** raised by `find_regions`; caught by `run`.
 
 ## ENTRY Region
-line: 2090
+line: 2235
 kind: class
 
 One generated region found in a README text: its name and where its body sits in the string.
@@ -1140,7 +1270,7 @@ print("body:", repr(text[region.start:region.end]))
 them.
 
 ## ENTRY find_regions
-line: 2096
+line: 2241
 kind: function
 
 Finds all generated regions in a README text. A region starts with the HTML comment
@@ -1195,14 +1325,14 @@ print("same names as the registry BLOCKS:", sorted(names) == sorted(rt.BLOCKS))
 ```
 
 **Used by:** `update_text`, `outside_regions`, and a test that checks the real README has exactly
-the nine regions of `BLOCKS`.
+the ten regions of `BLOCKS`.
 
 **Watch out:** an `END` marker without a `BEGIN` marker is not an error; it stays in the text as
 it is. A `BEGIN` marker whose name contains another character (a hyphen, say) is not recognised
 as a marker at all.
 
 ## ENTRY UpdateReport
-line: 2119
+line: 2264
 kind: class
 
 The result of one pass of `update_text` over a README: the new text and four lists of region
@@ -1231,7 +1361,7 @@ print("unknown_markers:", report.unknown_markers)
 exit code to return.
 
 ## ENTRY update_text
-line: 2127
+line: 2272
 kind: function
 
 Replaces the body of every generated region in a README text with freshly rendered markdown and
@@ -1298,7 +1428,7 @@ that print this number.
 **Used by:** `run`.
 
 ## ENTRY outside_regions
-line: 2150
+line: 2295
 kind: function
 
 Returns the README text with the body of every generated region removed. The markers stay, so
@@ -1327,7 +1457,7 @@ large counts) and fails if it finds one, which enforces that every result number
 generated region.
 
 ## ENTRY run
-line: 2165
+line: 2310
 kind: function
 
 Does the whole job for one README file: read it, render all blocks from the result files,
@@ -1408,7 +1538,7 @@ code is 1.
 regions that exist are updated) and the function returns 1.
 
 ## ENTRY main
-line: 2197
+line: 2342
 kind: function
 
 The command-line entry point. It parses three options and calls `run`:
@@ -1444,7 +1574,7 @@ call(rt.main, ["--readme", "README.md", "--results-dir", results_dir, "--check"]
 call(rt.main, ["--readme", "README.md", "--results-dir", results_dir])
 ```
 
-Both calls find the nine regions of the copy up to date, so the second one writes nothing.
+Both calls find the ten regions of the copy up to date, so the second one writes nothing.
 
 **Used by:** the `if __name__ == "__main__"` line of the module, and so `make readme`. The tests
 call it with argument lists as above.

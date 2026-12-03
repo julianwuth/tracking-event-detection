@@ -2,7 +2,41 @@
 
 How well can passes, shots and other on-ball events be detected from player and ball tracking alone, without the event feed? And how few labelled matches does a tabular foundation model, TabPFN (here on CPU with a 3,000-row context), need compared with gradient boosting (XGBoost)?
 
-The answer below comes from 7 open Bundesliga and 2. Bundesliga matches (25 fps optical tracking, with event data that is nominally synchronised; see [the label-clock problem](#the-label-clock-problem-and-two-label-variants)), evaluated leave-one-match-out. Every result number here is generated from [`results/`](results/) by `make readme`; the prose around the generated blocks contains none.
+## Summary
+
+<!-- BEGIN GENERATED: summary -->
+
+**Setup**
+
+- **Task:** detect passes, shots and other on-ball events from player and ball tracking alone, without the event feed.
+- **Data:** 7 open Bundesliga and 2. Bundesliga matches with 25 fps tracking; 9,316 labelled events (6,062 passes, 171 shots, 3,083 other).
+- **Pipeline:** physics rules propose ball-touch moments (16,261 candidates); 33 features from the tracking describe each one; a classifier labels it pass, shot, other or no event.
+- **Models:** a rule baseline, XGBoost, and TabPFN on CPU with a 3,000-row context and with the full context.
+- **Evaluation:** leave-one-match-out. End-to-end F1: a labelled event counts as found when a detection of the right class lies within 0.5 s of it.
+
+**Main results** (end-to-end F1, each match predicted by models trained on the others):
+
+| Model | Pass | Shot | Other |
+| --- | ---: | ---: | ---: |
+| Rules | 0.78 | 0.44 | 0.24 |
+| XGBoost | 0.88 | 0.61 | 0.09 |
+| TabPFN (3,000-row context) | 0.88 | 0.66 | 0.05 |
+| TabPFN (full context) | 0.89 | 0.67 | 0.06 |
+
+- **Passes are detected well:** the learned models reach F1 0.88–0.89, the rule baseline 0.78.
+- **Shots are uncertain:** only 171 labelled shots; the best model, TabPFN (full context), reaches F1 0.67 [0.60, 0.74] (bootstrap 95% interval).
+- **"Other" events are essentially undetected by the learned models** (F1 0.05–0.09): duels, tackles, clearances, recoveries, deflections and other ball contacts.
+- **TabPFN and XGBoost are level with all training data:** no clear difference between TabPFN (3,000-row context) and XGBoost on any metric (paired 95% intervals contain 0).
+- **Data efficiency:** in the learning curve by training rows (candidate level), TabPFN (3,000-row context) has the higher mean macro F1 up to 3,000 rows and XGBoost with all training rows.
+- **Caveat:** these scores use labels moved onto the kick in the tracking; see [what to take from it, and what not to](#what-to-take-from-it-and-what-not-to).
+
+<!-- END GENERATED: summary -->
+
+The rest of this README gives the details: [key findings with intervals](#key-findings), [results](#results), [caveats](#what-to-take-from-it-and-what-not-to), [method](#method), [error analysis](#error-analysis) and [how to reproduce](#reproduce).
+
+## Key findings
+
+The data are 7 open Bundesliga and 2. Bundesliga matches (25 fps optical tracking, with event data that is nominally synchronised; see [the label-clock problem](#the-label-clock-problem-and-two-label-variants)), evaluated leave-one-match-out. Every result number here is generated from [`results/`](results/) by `make readme`; the prose around the generated blocks contains none.
 
 **How to read the numbers.**
 
@@ -12,7 +46,7 @@ The answer below comes from 7 open Bundesliga and 2. Bundesliga matches (25 fps 
 
 <!-- BEGIN GENERATED: headline -->
 
-*Result files generated 2026-11-30T19:59:39+00:00. Brackets: bootstrap 95% intervals over match halves. Nothing listed as missing.*
+*Brackets: bootstrap 95% intervals over match halves. Nothing listed as missing.*
 
 - **Passes are detected well.** On labelled passes (`synced` labels: event-feed passes moved onto the named player's kick in the tracking; tolerance 0.5 s), all learned models reach end-to-end F1 0.88–0.89 (TabPFN (full context) 0.89 [0.88, 0.90], TabPFN (3,000-row context) 0.88 [0.87, 0.89], XGBoost 0.88 [0.87, 0.89]); the rules reach 0.78. TabPFN (full context) is highest, 0.004 above the next model, TabPFN (3,000-row context): paired lead over TabPFN (3,000-row context) +0.004 [+0.002, +0.006]; paired lead over XGBoost +0.006 [+0.002, +0.009].
 - **Shots are uncertain:** only 171 labelled shots in 7 matches; end-to-end shot F1 is 0.67 [0.60, 0.74] for TabPFN (full context), 0.66 [0.60, 0.72] for TabPFN (3,000-row context) and 0.61 [0.55, 0.67] for XGBoost; the wide intervals overlap, so the ranking is not settled.
@@ -377,15 +411,15 @@ make test          # unit tests, including slow model tests that fit TabPFN (tok
 
 Measured wall time per stage of `scripts/run_full.sh` on this machine (summed over runs of the stage; a stage run twice, e.g. learning curves extended from 3 to 10 repeats, adds up):
 
-| Stage | Wall time | Runs | Last finished (UTC) |
-| --- | ---: | ---: | --- |
-| `lomo` | 25 min | 1 | 2026-11-30T16:08:21+00:00 |
-| `curve_rows` | 62 min | 2 | 2026-11-30T18:42:28+00:00 |
-| `curve_matches` | 110 min | 2 | 2026-11-30T19:59:22+00:00 |
-| `rawclock` | 14 min | 1 | 2026-11-30T17:17:11+00:00 |
-| `tabpfn_full` | 44 min | 1 | 2026-11-30T18:00:50+00:00 |
+| Stage | Wall time | Runs |
+| --- | ---: | ---: |
+| `lomo` | 25 min | 1 |
+| `curve_rows` | 62 min | 2 |
+| `curve_matches` | 110 min | 2 |
+| `rawclock` | 14 min | 1 |
+| `tabpfn_full` | 44 min | 1 |
 
-*Total: 4.2 h. Results generated 2026-11-30T19:59:39+00:00.*
+*Total: 4.2 h.*
 
 <!-- END GENERATED: setup_table -->
 

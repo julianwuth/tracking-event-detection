@@ -1243,3 +1243,53 @@ def test_real_readme_has_no_result_numbers_outside_generated_regions() -> None:
     names = [r.name for r in rt.find_regions(text)]
     assert sorted(names) == sorted(rt.BLOCKS)
     assert result_like_tokens(text) == []
+
+
+# ---------------------------------------------------------------------------
+# summary block and the absence of run timestamps
+# ---------------------------------------------------------------------------
+
+
+def test_no_block_shows_a_run_timestamp() -> None:
+    cfg = make_config()
+    blocks = rt.render_blocks(results(config=cfg))
+    for name, text in blocks.items():
+        assert cfg["generated_at"] not in text, name
+        assert cfg["stage_wall_seconds"]["lomo"]["last_finished"] not in text, name
+        assert "generated 20" not in text and "Last finished" not in text, name
+    assert blocks["headline"].startswith("*Brackets: bootstrap 95% intervals")
+    assert rt.block_headline(results(config=None)).startswith(
+        "*Result files: no `run_config.json` yet. Brackets:")
+
+
+def test_summary_has_setup_table_and_takeaways() -> None:
+    text = rt.block_summary(results())
+    assert text.startswith("**Setup**\n\n- **Task:**")
+    assert "33 features" in text and "3,000-row context" in text and "within 0.5 s" in text
+    assert "| Model | Pass | Shot | Other |" in text
+    for name in rt.LOMO_MODELS:
+        assert f"| {rt.model_label(name)} | " in text
+    assert "- **Caveat:**" in text
+    assert "[" not in text.split("**Main results**")[1].split("\n- ")[0]  # table: no intervals
+
+
+def test_summary_without_lomo_results_says_not_yet_run() -> None:
+    assert rt.block_summary(results(lomo=None)) == "*Leave-one-match-out results: not yet run.*"
+
+
+def test_summary_partial_model_shows_its_state_in_the_table() -> None:
+    text = rt.block_summary(results(lomo=make_lomo(models=("rules", "xgboost", "tabpfn"))))
+    assert "| TabPFN (full context) | not yet run | not yet run | not yet run |" in text
+
+
+def test_summary_paired_takeaway_follows_the_interval_rule() -> None:
+    lomo = make_lomo()
+    paired = lomo["variants"]["synced"]["paired"]["tabpfn_minus_xgboost"]
+    for key, _ in rt.PAIRED_METRICS:
+        paired[key].update(difference=0.001, ci95=[-0.01, 0.01])
+    assert "**TabPFN and XGBoost are level with all training data:**" in rt.block_summary(
+        results(lomo=lomo))
+    paired["end_to_end_pass_f1"].update(difference=0.02, ci95=[0.01, 0.03])
+    text = rt.block_summary(results(lomo=lomo))
+    assert "level with all training data" not in text
+    assert "differ on some metrics" in text and "(#paired-differences)" in text
