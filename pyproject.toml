@@ -7,6 +7,8 @@ name = "tracking-events"
 version = "0.1.0"
 description = "Event detection from football tracking data: rules vs XGBoost vs TabPFN"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "kloppy>=3.17",
     "numpy",
