@@ -1,6 +1,6 @@
 # readme_tables
 
-`src/tracking_events/readme_tables.py` · Regenerate the README numbers · 98 definitions explained · [back to the guide](README.md)
+`src/tracking_events/readme_tables.py` · Regenerate the README numbers · 102 definitions explained · [back to the guide](README.md)
 
 This module writes the results part of `README.md`. Every number, table and result sentence
 there is rendered from the six JSON files under `results/` and placed between two marker
@@ -17,11 +17,12 @@ region and leaves the text outside the markers byte for byte as it is. With `--c
 nothing and exits with status 1 if a region is out of date. A block without a marker, or a
 marker without a block, also gives status 1; unclosed or duplicated markers give status 2.
 
-There are nine regions, one per entry of the dict `BLOCKS`:
+There are ten regions, one per entry of the dict `BLOCKS`:
 
 | Region | Built by | Content |
 | --- | --- | --- |
-| `headline` | [`block_headline`](#block-headline) | the bullets under the README title |
+| `summary` | [`block_summary`](#block-summary) | the short version at the top: setup, one table, one-line takeaways |
+| `headline` | [`block_headline`](#block-headline) | the bullets under "Key findings", with intervals |
 | `lomo_table` | [`block_lomo_table`](#block-lomo-table) | F1 with 95% intervals per model |
 | `paired_table` | [`block_paired_table`](#block-paired-table) | paired differences between two models |
 | `learning_curve_table` | [`block_learning_curve_table`](#block-learning-curve-table) | mean ± std per training size, repeats won |
@@ -42,8 +43,8 @@ The module is layered. Each layer uses only the layers above it.
    [`duplicate_repeats`](#duplicate-repeats), [`split_counts`](#split-counts), [`compare_sizes`](#compare-sizes), [`curve_pattern`](#curve-pattern) for the learning curves.
 4. **Sentence builders**: [`paired_sentence`](#paired-sentence), [`pass_headline`](#pass-headline), [`other_headline`](#other-headline),
    [`data_efficiency_line`](#data-efficiency-line), [`ranking_sentence`](#ranking-sentence), [`heldout_offset_line`](#heldout-offset-line), assembled by
-   [`headline_lines`](#headline-lines).
-5. **Table builders**: the nine `block_*` functions, collected by [`render_blocks`](#render-blocks).
+   [`headline_lines`](#headline-lines); the short [`summary_lines`](#summary-lines).
+5. **Table builders**: the ten `block_*` functions, collected by [`render_blocks`](#render-blocks).
 6. **Region replacement**: [`find_regions`](#find-regions), [`update_text`](#update-text), [`outside_regions`](#outside-regions).
 7. **CLI**: [`run`](#run) and [`main`](#main).
 
@@ -126,6 +127,10 @@ Constants: `RESULT_FILES` (short key to file name), `CORE_MODELS = ("rules", "xg
 - [`_range`](#u-range) · function
 - [`other_headline`](#other-headline) · function
 - [`block_headline`](#block-headline) · function
+- [`_summary_takeaways`](#u-summary-takeaways) · function
+  - [`_summary_takeaways.f1s`](#u-summary-takeaways--f1s) · nested function
+- [`summary_lines`](#summary-lines) · function
+- [`block_summary`](#block-summary) · function
 - [`block_lomo_table`](#block-lomo-table) · function
 - [`block_paired_table`](#block-paired-table) · function
 - [`block_learning_curve_table`](#block-learning-curve-table) · function
@@ -202,7 +207,7 @@ Words used in the entries:
 
 ## `Results`
 
-*class* · [`readme_tables.py:107`](../../src/tracking_events/readme_tables.py#L107)
+*class* · [`readme_tables.py:110`](../../src/tracking_events/readme_tables.py#L110)
 
 ```python
 @dataclass(frozen=True)
@@ -271,7 +276,7 @@ and most helpers take it as `res`.
 
 ## `Results.get`
 
-*method* · [`readme_tables.py:112`](../../src/tracking_events/readme_tables.py#L112)
+*method* · [`readme_tables.py:115`](../../src/tracking_events/readme_tables.py#L115)
 
 ```python
 def get(self, key: str) -> Json | None:
@@ -307,7 +312,7 @@ file missing        -> None
 
 ## `load_results`
 
-*function* · [`readme_tables.py:116`](../../src/tracking_events/readme_tables.py#L116)
+*function* · [`readme_tables.py:119`](../../src/tracking_events/readme_tables.py#L119)
 
 ```python
 def load_results(results_dir: Path) -> Results:
@@ -366,7 +371,7 @@ missing file is tolerated.
 
 ## `_get`
 
-*function, internal helper* · [`readme_tables.py:124`](../../src/tracking_events/readme_tables.py#L124)
+*function, internal helper* · [`readme_tables.py:127`](../../src/tracking_events/readme_tables.py#L127)
 
 ```python
 def _get(d: Any, *keys: Any, default: Any = None) -> Any:
@@ -435,7 +440,7 @@ themselves.
 
 ## `_num`
 
-*function, internal helper* · [`readme_tables.py:135`](../../src/tracking_events/readme_tables.py#L135)
+*function, internal helper* · [`readme_tables.py:138`](../../src/tracking_events/readme_tables.py#L138)
 
 ```python
 def _num(x: Any) -> float | None:
@@ -476,7 +481,7 @@ comparison helper that must tell "no value" from 0.
 
 ## `fmt`
 
-*function* · [`readme_tables.py:143`](../../src/tracking_events/readme_tables.py#L143)
+*function* · [`readme_tables.py:146`](../../src/tracking_events/readme_tables.py#L146)
 
 ```python
 def fmt(x: Any, digits: int = 2) -> str:
@@ -521,7 +526,7 @@ prints a clean zero.
 
 ## `fmt_signed`
 
-*function* · [`readme_tables.py:148`](../../src/tracking_events/readme_tables.py#L148)
+*function* · [`readme_tables.py:151`](../../src/tracking_events/readme_tables.py#L151)
 
 ```python
 def fmt_signed(x: Any, digits: int = 3) -> str:
@@ -562,7 +567,7 @@ fmt_signed(-0.2817, 2) -> -0.28   (a clock offset in seconds)
 
 ## `fmt_ci`
 
-*function* · [`readme_tables.py:157`](../../src/tracking_events/readme_tables.py#L157)
+*function* · [`readme_tables.py:160`](../../src/tracking_events/readme_tables.py#L160)
 
 ```python
 def fmt_ci(ci: Any, digits: int = 2, signed: bool = False) -> str:
@@ -610,7 +615,7 @@ bracket out.
 
 ## `fmt_val_ci`
 
-*function* · [`readme_tables.py:164`](../../src/tracking_events/readme_tables.py#L164)
+*function* · [`readme_tables.py:167`](../../src/tracking_events/readme_tables.py#L167)
 
 ```python
 def fmt_val_ci(x: Any, ci: Any, digits: int = 2) -> str:
@@ -648,7 +653,7 @@ usually as `fmt_val_ci(*_class_f1(...))`.
 
 ## `pct`
 
-*function* · [`readme_tables.py:170`](../../src/tracking_events/readme_tables.py#L170)
+*function* · [`readme_tables.py:173`](../../src/tracking_events/readme_tables.py#L173)
 
 ```python
 def pct(x: Any, digits: int = 1) -> str:
@@ -685,7 +690,7 @@ pct(None)     -> n/a
 
 ## `fmt_int`
 
-*function* · [`readme_tables.py:175`](../../src/tracking_events/readme_tables.py#L175)
+*function* · [`readme_tables.py:178`](../../src/tracking_events/readme_tables.py#L178)
 
 ```python
 def fmt_int(x: Any) -> str:
@@ -721,7 +726,7 @@ fmt_int(None)  -> n/a
 
 ## `fmt_seconds`
 
-*function* · [`readme_tables.py:180`](../../src/tracking_events/readme_tables.py#L180)
+*function* · [`readme_tables.py:183`](../../src/tracking_events/readme_tables.py#L183)
 
 ```python
 def fmt_seconds(x: Any) -> str:
@@ -770,7 +775,7 @@ and a value just below 2 hours prints as `120 min`.
 
 ## `table`
 
-*function* · [`readme_tables.py:191`](../../src/tracking_events/readme_tables.py#L191)
+*function* · [`readme_tables.py:194`](../../src/tracking_events/readme_tables.py#L194)
 
 ```python
 def table(header: Sequence[str], rows: Sequence[Sequence[str]], align: str = "") -> list[str]:
@@ -828,7 +833,7 @@ shorter than the header, gives a table that markdown renders badly.
 
 ## `_missing_file`
 
-*function, internal helper* · [`readme_tables.py:201`](../../src/tracking_events/readme_tables.py#L201)
+*function, internal helper* · [`readme_tables.py:204`](../../src/tracking_events/readme_tables.py#L204)
 
 ```python
 def _missing_file(name: str) -> str:
@@ -856,7 +861,7 @@ Output:
 
 ## `_cap`
 
-*function, internal helper* · [`readme_tables.py:205`](../../src/tracking_events/readme_tables.py#L205)
+*function, internal helper* · [`readme_tables.py:208`](../../src/tracking_events/readme_tables.py#L208)
 
 ```python
 def _cap(res: Results) -> int:
@@ -901,7 +906,7 @@ config value is not an int ('3000') -> 3000
 
 ## `model_label`
 
-*function* · [`readme_tables.py:212`](../../src/tracking_events/readme_tables.py#L212)
+*function* · [`readme_tables.py:215`](../../src/tracking_events/readme_tables.py#L215)
 
 ```python
 def model_label(name: str, cap: int = DEFAULT_CAP) -> str:
@@ -939,7 +944,7 @@ catboost     -> catboost   (unknown name)
 
 ## `_join`
 
-*function, internal helper* · [`readme_tables.py:218`](../../src/tracking_events/readme_tables.py#L218)
+*function, internal helper* · [`readme_tables.py:221`](../../src/tracking_events/readme_tables.py#L221)
 
 ```python
 def _join(items: Sequence[str]) -> str:
@@ -971,7 +976,7 @@ Output:
 
 ## `lomo_variant`
 
-*function* · [`readme_tables.py:232`](../../src/tracking_events/readme_tables.py#L232)
+*function* · [`readme_tables.py:235`](../../src/tracking_events/readme_tables.py#L235)
 
 ```python
 def lomo_variant(res: Results, variant: str) -> Json | None:
@@ -1028,7 +1033,7 @@ three models.
 
 ## `model_state`
 
-*function* · [`readme_tables.py:237`](../../src/tracking_events/readme_tables.py#L237)
+*function* · [`readme_tables.py:240`](../../src/tracking_events/readme_tables.py#L240)
 
 ```python
 def model_state(vblock: Json | None, name: str) -> tuple[str, Json | None]:
@@ -1100,7 +1105,7 @@ state `"complete"`.
 
 ## `_state_cell`
 
-*function, internal helper* · [`readme_tables.py:247`](../../src/tracking_events/readme_tables.py#L247)
+*function, internal helper* · [`readme_tables.py:250`](../../src/tracking_events/readme_tables.py#L250)
 
 ```python
 def _state_cell(state: str, m: Json | None) -> str:
@@ -1147,7 +1152,7 @@ real: tabpfn_full on rawclock -> not yet run
 
 ## `_class_f1`
 
-*function, internal helper* · [`readme_tables.py:255`](../../src/tracking_events/readme_tables.py#L255)
+*function, internal helper* · [`readme_tables.py:258`](../../src/tracking_events/readme_tables.py#L258)
 
 ```python
 def _class_f1(m: Json, level: str, cls: str | None) -> tuple[Any, Any]:
@@ -1200,7 +1205,7 @@ as a table cell: 0.88 [0.87, 0.89]
 
 ## `_status_note`
 
-*function, internal helper* · [`readme_tables.py:261`](../../src/tracking_events/readme_tables.py#L261)
+*function, internal helper* · [`readme_tables.py:264`](../../src/tracking_events/readme_tables.py#L264)
 
 ```python
 def _status_note(vblock: Json | None, models: Sequence[str], cap: int) -> str:
@@ -1251,7 +1256,7 @@ Output:
 
 ## `CurveStats`
 
-*class* · [`readme_tables.py:285`](../../src/tracking_events/readme_tables.py#L285)
+*class* · [`readme_tables.py:288`](../../src/tracking_events/readme_tables.py#L288)
 
 ```python
 @dataclass
@@ -1347,7 +1352,7 @@ Output:
 
 ## `_record_identity`
 
-*function, internal helper* · [`readme_tables.py:321`](../../src/tracking_events/readme_tables.py#L321)
+*function, internal helper* · [`readme_tables.py:324`](../../src/tracking_events/readme_tables.py#L324)
 
 ```python
 def _record_identity(row: Json) -> tuple[tuple[str, str], ...]:
@@ -1389,7 +1394,7 @@ a and c identical: False
 
 ## `duplicate_repeats`
 
-*function* · [`readme_tables.py:327`](../../src/tracking_events/readme_tables.py#L327)
+*function* · [`readme_tables.py:330`](../../src/tracking_events/readme_tables.py#L330)
 
 ```python
 def duplicate_repeats(
@@ -1490,7 +1495,7 @@ the strongest test the file allows.
 
 ## `_mean_std`
 
-*function, internal helper* · [`readme_tables.py:349`](../../src/tracking_events/readme_tables.py#L349)
+*function, internal helper* · [`readme_tables.py:352`](../../src/tracking_events/readme_tables.py#L352)
 
 ```python
 def _mean_std(values: Sequence[float]) -> tuple[float, float | None]:
@@ -1528,7 +1533,7 @@ with at least one repeat.
 
 ## `_row_size`
 
-*function, internal helper* · [`readme_tables.py:355`](../../src/tracking_events/readme_tables.py#L355)
+*function, internal helper* · [`readme_tables.py:358`](../../src/tracking_events/readme_tables.py#L358)
 
 ```python
 def _row_size(row: Json, curve: str) -> int | None:
@@ -1567,7 +1572,7 @@ all rows                 -> None
 
 ## `curve_stats`
 
-*function* · [`readme_tables.py:365`](../../src/tracking_events/readme_tables.py#L365)
+*function* · [`readme_tables.py:368`](../../src/tracking_events/readme_tables.py#L368)
 
 ```python
 def curve_stats(res: Results, curve: str, variant: str = "synced") -> CurveStats | None:
@@ -1790,7 +1795,7 @@ repeats, not by the list of repeat numbers.
 
 ## `_distinct_wins`
 
-*function, internal helper* · [`readme_tables.py:475`](../../src/tracking_events/readme_tables.py#L475)
+*function, internal helper* · [`readme_tables.py:478`](../../src/tracking_events/readme_tables.py#L478)
 
 ```python
 def _distinct_wins(
@@ -1891,7 +1896,7 @@ paired[None]: (-0.0091, 3, 10, 0.0178) -> paired_distinct[None]: (3, 7)
 
 ## `split_counts`
 
-*function* · [`readme_tables.py:504`](../../src/tracking_events/readme_tables.py#L504)
+*function* · [`readme_tables.py:507`](../../src/tracking_events/readme_tables.py#L507)
 
 ```python
 def split_counts(st: CurveStats, size: int | None) -> tuple[int, int]:
@@ -1957,7 +1962,7 @@ whenever TabPFN or XGBoost has no complete repeat.
 
 ## `SplitCounts`
 
-*class* · [`readme_tables.py:514`](../../src/tracking_events/readme_tables.py#L514)
+*class* · [`readme_tables.py:517`](../../src/tracking_events/readme_tables.py#L517)
 
 ```python
 @dataclass(frozen=True)
@@ -2003,7 +2008,7 @@ feeds the "repeats won" labels of the paired-difference figure.
 
 ## `curve_split_counts`
 
-*function* · [`readme_tables.py:524`](../../src/tracking_events/readme_tables.py#L524)
+*function* · [`readme_tables.py:527`](../../src/tracking_events/readme_tables.py#L527)
 
 ```python
 def curve_split_counts(
@@ -2057,7 +2062,7 @@ Compare with the README column "Repeats won by TabPFN": 9 of 10, 3 of 10, 2 of 1
 
 ## `curve_coinciding_repeats`
 
-*function* · [`readme_tables.py:543`](../../src/tracking_events/readme_tables.py#L543)
+*function* · [`readme_tables.py:546`](../../src/tracking_events/readme_tables.py#L546)
 
 ```python
 def curve_coinciding_repeats(
@@ -2098,7 +2103,7 @@ five training matches as repeat 0.
 
 ## `_int_list`
 
-*function, internal helper* · [`readme_tables.py:552`](../../src/tracking_events/readme_tables.py#L552)
+*function, internal helper* · [`readme_tables.py:555`](../../src/tracking_events/readme_tables.py#L555)
 
 ```python
 def _int_list(values: Sequence[int]) -> str:
@@ -2129,7 +2134,7 @@ Output:
 
 ## `duplicate_note`
 
-*function* · [`readme_tables.py:556`](../../src/tracking_events/readme_tables.py#L556)
+*function* · [`readme_tables.py:559`](../../src/tracking_events/readme_tables.py#L559)
 
 ```python
 def duplicate_note(st: CurveStats, size: int | None, tab: str) -> str:
@@ -2209,7 +2214,7 @@ the "*Repeated splits. ...*" line under each table.
 
 ## `size_label`
 
-*function* · [`readme_tables.py:586`](../../src/tracking_events/readme_tables.py#L586)
+*function* · [`readme_tables.py:589`](../../src/tracking_events/readme_tables.py#L589)
 
 ```python
 def size_label(curve: str, size: int | None, rows_mean: float | None = None) -> str:
@@ -2251,7 +2256,7 @@ all (13,946 rows)
 
 ## `reach_size`
 
-*function* · [`readme_tables.py:594`](../../src/tracking_events/readme_tables.py#L594)
+*function* · [`readme_tables.py:597`](../../src/tracking_events/readme_tables.py#L597)
 
 ```python
 def reach_size(st: CurveStats, model: str, share: float = REACH_SHARE) -> int | None | str:
@@ -2313,7 +2318,7 @@ None
 
 ## `compare_sizes`
 
-*function* · [`readme_tables.py:606`](../../src/tracking_events/readme_tables.py#L606)
+*function* · [`readme_tables.py:609`](../../src/tracking_events/readme_tables.py#L609)
 
 ```python
 def compare_sizes(st: CurveStats, metric: str = "macro") -> dict[str, list[int | None]]:
@@ -2474,7 +2479,7 @@ def toy_stats(curve, diffs, repeats=3):
 
 ## `_paired_verdict`
 
-*function, internal helper* · [`readme_tables.py:623`](../../src/tracking_events/readme_tables.py#L623)
+*function, internal helper* · [`readme_tables.py:626`](../../src/tracking_events/readme_tables.py#L626)
 
 ```python
 def _paired_verdict(rec: Any) -> str | None:
@@ -2573,7 +2578,7 @@ interval that excludes 0 (which a consistent bootstrap does not produce) gives `
 
 ## `_oriented_ci`
 
-*function, internal helper* · [`readme_tables.py:659`](../../src/tracking_events/readme_tables.py#L659)
+*function, internal helper* · [`readme_tables.py:662`](../../src/tracking_events/readme_tables.py#L662)
 
 ```python
 def _oriented_ci(ci: Any, flip: bool) -> Any:
@@ -2614,7 +2619,7 @@ malformed, flip    : n/a [0.1]
 
 ## `_metric_group`
 
-*function, internal helper* · [`readme_tables.py:667`](../../src/tracking_events/readme_tables.py#L667)
+*function, internal helper* · [`readme_tables.py:670`](../../src/tracking_events/readme_tables.py#L670)
 
 ```python
 def _metric_group(labels: Sequence[str]) -> str:
@@ -2664,7 +2669,7 @@ alone, or one macro and one pass metric, is listed by name.
 
 ## `paired_sentence`
 
-*function* · [`readme_tables.py:676`](../../src/tracking_events/readme_tables.py#L676)
+*function* · [`readme_tables.py:679`](../../src/tracking_events/readme_tables.py#L679)
 
 ```python
 def paired_sentence(
@@ -2824,7 +2829,7 @@ by the words "for every metric".
 
 ## `paired_sentence.dci`
 
-*nested function* · [`readme_tables.py:699`](../../src/tracking_events/readme_tables.py#L699)
+*nested function* · [`readme_tables.py:702`](../../src/tracking_events/readme_tables.py#L702)
 
 ```python
 def dci(k: str) -> str:
@@ -2873,7 +2878,7 @@ A value that rounds to 0.000 is printed without a sign.
 
 ## `_quality_word`
 
-*function, internal helper* · [`readme_tables.py:731`](../../src/tracking_events/readme_tables.py#L731)
+*function, internal helper* · [`readme_tables.py:734`](../../src/tracking_events/readme_tables.py#L734)
 
 ```python
 def _quality_word(f1: float) -> str:
@@ -2910,7 +2915,7 @@ The committed run has a best pass F1 of 0.888, so the README says "well".
 
 ## `_best_model`
 
-*function, internal helper* · [`readme_tables.py:739`](../../src/tracking_events/readme_tables.py#L739)
+*function, internal helper* · [`readme_tables.py:742`](../../src/tracking_events/readme_tables.py#L742)
 
 ```python
 def _best_model(vblock: Json, level: str, cls: str) -> tuple[str, Json] | None:
@@ -2977,7 +2982,7 @@ because it comes first in `LOMO_MODELS`.
 
 ## `_ci_pair`
 
-*function, internal helper* · [`readme_tables.py:752`](../../src/tracking_events/readme_tables.py#L752)
+*function, internal helper* · [`readme_tables.py:755`](../../src/tracking_events/readme_tables.py#L755)
 
 ```python
 def _ci_pair(ci: Any) -> tuple[float, float] | None:
@@ -3017,7 +3022,7 @@ shot intervals).
 
 ## `intervals_overlap`
 
-*function* · [`readme_tables.py:759`](../../src/tracking_events/readme_tables.py#L759)
+*function* · [`readme_tables.py:762`](../../src/tracking_events/readme_tables.py#L762)
 
 ```python
 def intervals_overlap(a: Any, b: Any) -> bool | None:
@@ -3072,7 +3077,7 @@ without a stored interval is treated like a model whose interval does not overla
 
 ## `_paired_from`
 
-*function, internal helper* · [`readme_tables.py:767`](../../src/tracking_events/readme_tables.py#L767)
+*function, internal helper* · [`readme_tables.py:770`](../../src/tracking_events/readme_tables.py#L770)
 
 ```python
 def _paired_from(vb: Json, first: str, other: str) -> tuple[str, Json] | None:
@@ -3133,7 +3138,7 @@ call returns `None`.
 
 ## `_pass_f1`
 
-*function, internal helper* · [`readme_tables.py:790`](../../src/tracking_events/readme_tables.py#L790)
+*function, internal helper* · [`readme_tables.py:793`](../../src/tracking_events/readme_tables.py#L793)
 
 ```python
 def _pass_f1(m: Json) -> float:
@@ -3170,7 +3175,7 @@ tie check).
 
 ## `_pair_clause`
 
-*function, internal helper* · [`readme_tables.py:794`](../../src/tracking_events/readme_tables.py#L794)
+*function, internal helper* · [`readme_tables.py:797`](../../src/tracking_events/readme_tables.py#L797)
 
 ```python
 def _pair_clause(vb: Json, best: str, other: str, overlap: bool, cap: int) -> str | None:
@@ -3257,7 +3262,7 @@ still gets a paired clause when the JSON has the pair.
 
 ## `pass_headline`
 
-*function* · [`readme_tables.py:820`](../../src/tracking_events/readme_tables.py#L820)
+*function* · [`readme_tables.py:823`](../../src/tracking_events/readme_tables.py#L823)
 
 ```python
 def pass_headline(vb: Json, cap: int) -> str:
@@ -3437,7 +3442,7 @@ including the gap, is left out.
 
 ## `pass_headline.score`
 
-*nested function* · [`readme_tables.py:854`](../../src/tracking_events/readme_tables.py#L854)
+*nested function* · [`readme_tables.py:857`](../../src/tracking_events/readme_tables.py#L857)
 
 ```python
 def score(n: str, mm: Json) -> str:
@@ -3483,7 +3488,7 @@ it" and "is below" lists, and the list of learned models when the rule baseline 
 
 ## `_size_group`
 
-*function, internal helper* · [`readme_tables.py:918`](../../src/tracking_events/readme_tables.py#L918)
+*function, internal helper* · [`readme_tables.py:921`](../../src/tracking_events/readme_tables.py#L921)
 
 ```python
 def _size_group(curve: str, sizes: Sequence[int | None], all_sizes: Sequence[int | None]) -> str:
@@ -3537,7 +3542,7 @@ learning-curve bullet builds the same kind of phrase with [`_start_phrase`](#u-s
 
 ## `_cap_matches`
 
-*function, internal helper* · [`readme_tables.py:933`](../../src/tracking_events/readme_tables.py#L933)
+*function, internal helper* · [`readme_tables.py:936`](../../src/tracking_events/readme_tables.py#L936)
 
 ```python
 def _cap_matches(st: CurveStats | None, cap: int) -> int | None:
@@ -3593,7 +3598,7 @@ subsample".
 
 ## `curve_pattern`
 
-*function* · [`readme_tables.py:943`](../../src/tracking_events/readme_tables.py#L943)
+*function* · [`readme_tables.py:946`](../../src/tracking_events/readme_tables.py#L946)
 
 ```python
 def curve_pattern(st: CurveStats, metric: str = "macro") -> tuple[str, list[int | None],
@@ -3697,7 +3702,7 @@ is level in each.
 
 ## `_start_phrase`
 
-*function, internal helper* · [`readme_tables.py:971`](../../src/tracking_events/readme_tables.py#L971)
+*function, internal helper* · [`readme_tables.py:974`](../../src/tracking_events/readme_tables.py#L974)
 
 ```python
 def _start_phrase(curve: str, sizes: Sequence[int | None]) -> str:
@@ -3733,7 +3738,7 @@ Output:
 
 ## `_end_phrase`
 
-*function, internal helper* · [`readme_tables.py:975`](../../src/tracking_events/readme_tables.py#L975)
+*function, internal helper* · [`readme_tables.py:978`](../../src/tracking_events/readme_tables.py#L978)
 
 ```python
 def _end_phrase(curve: str, sizes: Sequence[int | None]) -> str:
@@ -3768,7 +3773,7 @@ Output:
 
 ## `_merge_phrases`
 
-*function, internal helper* · [`readme_tables.py:981`](../../src/tracking_events/readme_tables.py#L981)
+*function, internal helper* · [`readme_tables.py:984`](../../src/tracking_events/readme_tables.py#L984)
 
 ```python
 def _merge_phrases(phrases: Sequence[str]) -> str:
@@ -3818,7 +3823,7 @@ In the fourth and fifth case the phrases have different frames, so nothing is fa
 
 ## `_wins`
 
-*function, internal helper* · [`readme_tables.py:991`](../../src/tracking_events/readme_tables.py#L991)
+*function, internal helper* · [`readme_tables.py:994`](../../src/tracking_events/readme_tables.py#L994)
 
 ```python
 def _wins(st: CurveStats, sizes: Sequence[int | None]) -> str:
@@ -3866,7 +3871,7 @@ bullet.
 
 ## `_distinct_clause`
 
-*function, internal helper* · [`readme_tables.py:997`](../../src/tracking_events/readme_tables.py#L997)
+*function, internal helper* · [`readme_tables.py:1000`](../../src/tracking_events/readme_tables.py#L1000)
 
 ```python
 def _distinct_clause(usable: Sequence[CurveStats]) -> str:
@@ -3924,7 +3929,7 @@ both kinds: At 6 matches some repeats coincide, and repeats won count each disti
 
 ## `_sizes_list`
 
-*function, internal helper* · [`readme_tables.py:1015`](../../src/tracking_events/readme_tables.py#L1015)
+*function, internal helper* · [`readme_tables.py:1018`](../../src/tracking_events/readme_tables.py#L1018)
 
 ```python
 def _sizes_list(curve: str, sizes: Sequence[int | None], all_sizes: Sequence[int | None]) -> str:
@@ -3960,7 +3965,7 @@ side.
 
 ## `_macro_sentence`
 
-*function, internal helper* · [`readme_tables.py:1021`](../../src/tracking_events/readme_tables.py#L1021)
+*function, internal helper* · [`readme_tables.py:1024`](../../src/tracking_events/readme_tables.py#L1024)
 
 ```python
 def _macro_sentence(usable: Sequence[CurveStats], tab: str) -> str:
@@ -4074,7 +4079,7 @@ above at 1 and at 5 matches), so the shapes differ and both curves are listed si
 
 ## `_pass_sentence`
 
-*function, internal helper* · [`readme_tables.py:1064`](../../src/tracking_events/readme_tables.py#L1064)
+*function, internal helper* · [`readme_tables.py:1067`](../../src/tracking_events/readme_tables.py#L1067)
 
 ```python
 def _pass_sentence(usable: Sequence[CurveStats]) -> str:
@@ -4158,7 +4163,7 @@ curves disagree: In pass F1, by rows, TabPFN is above at every size; by matches,
 
 ## `data_efficiency_line`
 
-*function* · [`readme_tables.py:1089`](../../src/tracking_events/readme_tables.py#L1089)
+*function* · [`readme_tables.py:1092`](../../src/tracking_events/readme_tables.py#L1092)
 
 ```python
 def data_efficiency_line(stats: Sequence[CurveStats], cap: int) -> str:
@@ -4347,7 +4352,7 @@ def mini_lomo(synced, rawclock):
 
 ## `missing_items`
 
-*function* · [`readme_tables.py:1129`](../../src/tracking_events/readme_tables.py#L1129)
+*function* · [`readme_tables.py:1132`](../../src/tracking_events/readme_tables.py#L1132)
 
 ```python
 def missing_items(res: Results) -> list[Any]:
@@ -4396,7 +4401,7 @@ something is missing).
 
 ## `headline_lines`
 
-*function* · [`readme_tables.py:1138`](../../src/tracking_events/readme_tables.py#L1138)
+*function* · [`readme_tables.py:1141`](../../src/tracking_events/readme_tables.py#L1141)
 
 ```python
 def headline_lines(res: Results) -> list[str]:
@@ -4423,8 +4428,9 @@ Terms used in the bullets:
 
 **How it works.**
 
-1. Status line: the time stamp `generated_at` from `run_config.json`, and whether
-   [`missing_items`](#missing-items) lists anything. Then one empty line.
+1. Status line: what the brackets mean, and whether [`missing_items`](#missing-items) lists anything. It starts
+   with a note if `run_config.json` does not exist. No time stamp of the run is shown. Then one
+   empty line.
 2. If `lomo_metrics.json` has no `synced` label variant, one bullet "Leave-one-match-out results:
    not yet run." is added and the function stops.
 3. Pass bullet, written by [`pass_headline`](#pass-headline).
@@ -4454,7 +4460,7 @@ for i, line in enumerate(lines):
 Output:
 
 ```text
-0 (131 chars) *Result files generated 2026-11-30T19:59:39+00:00. Brackets: bootstrap 95% int...
+0 ( 81 chars) *Brackets: bootstrap 95% intervals over match halves. Nothing listed as missin...
 1 (  0 chars) 
 2 (552 chars) - **Passes are detected well.** On labelled passes (`synced` labels: event-fee...
 3 (274 chars) - **Shots are uncertain:** only 171 labelled shots in 7 matches; end-to-end sh...
@@ -4521,8 +4527,8 @@ show("\n".join(rt.headline_lines(Results({}))))
 Output:
 
 ```text
-*Result files generated 2026-11-30T19:59:39+00:00. Brackets: bootstrap 95% intervals over match
-      halves. Still missing: 2 item(s) of the planned run; see the notes under each table.*
+*Brackets: bootstrap 95% intervals over match halves. Still missing: 2 item(s) of the planned run;
+      see the notes under each table.*
 ... TabPFN without the context cap: not yet run.
 - **Data efficiency (learning curves):** not yet run.
 
@@ -4547,7 +4553,7 @@ has 777 characters.
 
 ## `_range`
 
-*function, internal helper* · [`readme_tables.py:1230`](../../src/tracking_events/readme_tables.py#L1230)
+*function, internal helper* · [`readme_tables.py:1232`](../../src/tracking_events/readme_tables.py#L1232)
 
 ```python
 def _range(values: Sequence[float]) -> str:
@@ -4578,7 +4584,7 @@ Output:
 
 ## `other_headline`
 
-*function* · [`readme_tables.py:1235`](../../src/tracking_events/readme_tables.py#L1235)
+*function* · [`readme_tables.py:1237`](../../src/tracking_events/readme_tables.py#L1237)
 
 ```python
 def other_headline(vb: Json, cap: int) -> str:
@@ -4665,7 +4671,7 @@ Output:
 
 ## `block_headline`
 
-*function* · [`readme_tables.py:1276`](../../src/tracking_events/readme_tables.py#L1276)
+*function* · [`readme_tables.py:1278`](../../src/tracking_events/readme_tables.py#L1278)
 
 ```python
 def block_headline(res: Results) -> str:
@@ -4691,8 +4697,7 @@ Output:
 ```text
 same as the joined lines: True
 same as the text between the markers in README.md: True
-*Result files generated 2026-11-30T19:59:39+00:00. Brackets: bootstrap 95% intervals over match
-      halves. Nothing listed as missing.*
+*Brackets: bootstrap 95% intervals over match halves. Nothing listed as missing.*
 
 - **Passes are detected well.** On labelled passes (`synced` labels: event-feed passes moved onto
       the named player's kick in the tracking; tolerance 0.5 s), all learned models reach end-to-end
@@ -4707,11 +4712,245 @@ same as the text between the markers in README.md: True
 
 ---
 
+<a id="u-summary-takeaways"></a>
+
+## `_summary_takeaways`
+
+*function, internal helper* · [`readme_tables.py:1282`](../../src/tracking_events/readme_tables.py#L1282)
+
+```python
+def _summary_takeaways(res: Results, vb: Json, cap: int) -> list[str]:
+```
+
+Writes the one-line takeaways under the table of the `summary` region. Each line is worded by a
+rule, so that it stays true when the result files change.
+
+**Parameters**
+
+- `res`: the parsed result files (the learning-curve file is read for the last line).
+- `vb`: the `synced` variant of `lomo_metrics.json`.
+- `cap`: the TabPFN context cap, for the model label.
+
+**Returns** a list of markdown bullets. A bullet whose inputs are missing is left out.
+
+**How it works.**
+
+1. Passes: the word after "detected" comes from [`_quality_word`](#u-quality-word) applied to the best learned
+   model's end-to-end pass F1. The bullet gives the range over the learned models ([`_range`](#u-range)) and
+   the F1 of the rule baseline.
+2. Shots: the learned model with the highest end-to-end shot F1, with its bootstrap interval, and
+   the number of labelled shots.
+3. "Other": the same rule as [`other_headline`](#other-headline). If every learned model's end-to-end recall is
+   below `UNDETECTED_RECALL`, the class is "essentially undetected"; otherwise only the F1 range
+   is stated.
+4. TabPFN against XGBoost: "level with all training data" only if [`_paired_verdict`](#u-paired-verdict) is "none" for
+   every metric of the paired record (each paired 95% interval contains 0). Otherwise the bullet
+   says the two differ on some metrics and links to the paired table.
+5. Data efficiency: [`compare_sizes`](#compare-sizes) on the curve by rows gives the sizes where TabPFN's mean
+   macro F1 is above and below XGBoost's; [`_size_group`](#u-size-group) words them.
+
+```python
+vb = rt.lomo_variant(res, "synced")
+for line in rt._summary_takeaways(res, vb, 3000):
+    show(line)
+```
+
+Output:
+
+```text
+- **Passes are detected well:** the learned models reach F1 0.88–0.89, the rule baseline 0.78.
+- **Shots are uncertain:** only 171 labelled shots; the best model, TabPFN (full context), reaches
+      F1 0.67 [0.60, 0.74] (bootstrap 95% interval).
+- **"Other" events are essentially undetected by the learned models** (F1 0.05–0.09): duels,
+      tackles, clearances, recoveries, deflections and other ball contacts.
+- **TabPFN and XGBoost are level with all training data:** no clear difference between TabPFN
+      (3,000-row context) and XGBoost on any metric (paired 95% intervals contain 0).
+- **Data efficiency:** in the learning curve by training rows (candidate level), TabPFN (3,000-row
+      context) has the higher mean macro F1 up to 3,000 rows and XGBoost with all training rows.
+```
+
+The fourth bullet changes when one paired interval no longer contains 0:
+
+```python
+lomo = edited("lomo")
+rec = lomo["variants"]["synced"]["paired"]["tabpfn_minus_xgboost"]["end_to_end_pass_f1"]
+rec["difference"], rec["ci95"] = 0.02, [0.01, 0.03]
+show(rt._summary_takeaways(with_files(lomo=lomo), lomo["variants"]["synced"], 3000)[3])
+```
+
+Output:
+
+```text
+- **TabPFN and XGBoost differ on some metrics with all training data:** see the [paired
+      differences](#paired-differences) of TabPFN (3,000-row context) and XGBoost.
+```
+
+**Used by:** [`summary_lines`](#summary-lines).
+
+---
+
+<a id="u-summary-takeaways--f1s"></a>
+
+## `_summary_takeaways.f1s`
+
+*nested function* · [`readme_tables.py:1301`](../../src/tracking_events/readme_tables.py#L1301)
+
+```python
+def f1s(cls: str) -> list[float]:
+```
+
+Returns the end-to-end F1 of one class (`"pass"`, `"shot"` or `"other"`) for every learned model
+that has finished all folds, leaving out values that are missing. It is defined inside
+[`_summary_takeaways`](#u-summary-takeaways) because it reads the list of learned models collected there.
+
+A nested function cannot be imported, so the example reaches it through its parent: the range
+in the pass bullet is the smallest and the largest of these values.
+
+```python
+vb = rt.lomo_variant(res, "synced")
+for name in ("xgboost", "tabpfn", "tabpfn_full"):
+    print(f"{name:12s} end-to-end pass F1 {rt._class_f1(vb['models'][name], 'end_to_end', 'pass')[0]}")
+print()
+show(rt._summary_takeaways(res, vb, 3000)[0])
+```
+
+Output:
+
+```text
+xgboost      end-to-end pass F1 0.8822
+tabpfn       end-to-end pass F1 0.8839
+tabpfn_full  end-to-end pass F1 0.8879
+
+- **Passes are detected well:** the learned models reach F1 0.88–0.89, the rule baseline 0.78.
+```
+
+**Used by:** [`_summary_takeaways`](#u-summary-takeaways) only.
+
+---
+
+<a id="summary-lines"></a>
+
+## `summary_lines`
+
+*function* · [`readme_tables.py:1367`](../../src/tracking_events/readme_tables.py#L1367)
+
+```python
+def summary_lines(res: Results) -> list[str]:
+```
+
+Builds the lines of the `summary` region, the short version at the top of the README. A reader
+who stops after this region knows the setup and the main results.
+
+**Returns** a list of markdown lines. [`block_summary`](#block-summary) joins them.
+
+**How it works.**
+
+1. Without a `synced` variant in `lomo_metrics.json` the result is one line, "Leave-one-match-out
+   results: not yet run."
+2. Five setup bullets: task, data, pipeline, models, evaluation. The counts of labelled events
+   and candidates and the tolerance come from the `dataset` part of `lomo_metrics.json`, the
+   number of features and the context cap from `run_config.json`.
+3. One table of end-to-end F1 for pass, shot and "other", one row per model. It shows point
+   estimates only; the intervals are in the `headline` and `lomo_table` regions. A model that has
+   not finished every fold shows its state instead ([`_state_cell`](#u-state-cell)).
+4. The takeaways of [`_summary_takeaways`](#u-summary-takeaways), then one fixed caveat line that links to the README
+   section on what to take from the results.
+
+```python
+lines = rt.summary_lines(res)
+for i, line in enumerate(lines):
+    print(f"{i:2d}", line[:90] + ("..." if len(line) > 90 else ""))
+```
+
+Output:
+
+```text
+ 0 **Setup**
+ 1 
+ 2 - **Task:** detect passes, shots and other on-ball events from player and ball tracking al...
+ 3 - **Data:** 7 open Bundesliga and 2. Bundesliga matches with 25 fps tracking; 9,316 labell...
+ 4 - **Pipeline:** physics rules propose ball-touch moments (16,261 candidates); 33 features ...
+ 5 - **Models:** a rule baseline, XGBoost, and TabPFN on CPU with a 3,000-row context and wit...
+ 6 - **Evaluation:** leave-one-match-out. End-to-end F1: a labelled event counts as found whe...
+ 7 
+ 8 **Main results** (end-to-end F1, each match predicted by models trained on the others):
+ 9 
+10 | Model | Pass | Shot | Other |
+11 | --- | ---: | ---: | ---: |
+12 | Rules | 0.78 | 0.44 | 0.24 |
+13 | XGBoost | 0.88 | 0.61 | 0.09 |
+14 | TabPFN (3,000-row context) | 0.88 | 0.66 | 0.05 |
+15 | TabPFN (full context) | 0.89 | 0.67 | 0.06 |
+16 
+17 - **Passes are detected well:** the learned models reach F1 0.88–0.89, the rule baseline 0...
+18 - **Shots are uncertain:** only 171 labelled shots; the best model, TabPFN (full context),...
+19 - **"Other" events are essentially undetected by the learned models** (F1 0.05–0.09): duel...
+20 - **TabPFN and XGBoost are level with all training data:** no clear difference between Tab...
+21 - **Data efficiency:** in the learning curve by training rows (candidate level), TabPFN (3...
+22 - **Caveat:** these scores use labels moved onto the kick in the tracking; see [what to ta...
+```
+
+Partial results are stated as partial. Here the uncapped TabPFN is removed from a copy of the
+real file; with no result files at all there is a single line.
+
+```python
+lomo = edited("lomo")
+del lomo["variants"]["synced"]["models"]["tabpfn_full"]
+show(rt.summary_lines(with_files(lomo=lomo))[15])
+print()
+show("\n".join(rt.summary_lines(Results({}))))
+```
+
+Output:
+
+```text
+| TabPFN (full context) | not yet run | not yet run | not yet run |
+
+*Leave-one-match-out results: not yet run.*
+```
+
+**Used by:** [`block_summary`](#block-summary).
+
+---
+
+<a id="block-summary"></a>
+
+## `block_summary`
+
+*function* · [`readme_tables.py:1421`](../../src/tracking_events/readme_tables.py#L1421)
+
+```python
+def block_summary(res: Results) -> str:
+```
+
+Returns the `summary` region of the README as one string: the lines of [`summary_lines`](#summary-lines) joined
+with newlines.
+
+```python
+block = rt.block_summary(res)
+readme = Path("README.md").read_text(encoding="utf-8")
+region = next(r for r in rt.find_regions(readme) if r.name == "summary")
+print("same as the text between the markers in README.md:",
+      readme[region.start:region.end].strip() == block)
+print("first region of the README:", rt.find_regions(readme)[0].name)
+```
+
+Output:
+
+```text
+same as the text between the markers in README.md: True
+first region of the README: summary
+```
+
+**Used by:** [`render_blocks`](#render-blocks), through the registry `BLOCKS` (name `summary`).
+
+---
+
 <a id="block-lomo-table"></a>
 
 ## `block_lomo_table`
 
-*function* · [`readme_tables.py:1280`](../../src/tracking_events/readme_tables.py#L1280)
+*function* · [`readme_tables.py:1425`](../../src/tracking_events/readme_tables.py#L1425)
 
 ```python
 def block_lomo_table(res: Results) -> str:
@@ -4799,7 +5038,7 @@ Output:
 
 ## `block_paired_table`
 
-*function* · [`readme_tables.py:1334`](../../src/tracking_events/readme_tables.py#L1334)
+*function* · [`readme_tables.py:1479`](../../src/tracking_events/readme_tables.py#L1479)
 
 ```python
 def block_paired_table(res: Results) -> str:
@@ -4884,7 +5123,7 @@ Output:
 
 ## `block_learning_curve_table`
 
-*function* · [`readme_tables.py:1397`](../../src/tracking_events/readme_tables.py#L1397)
+*function* · [`readme_tables.py:1542`](../../src/tracking_events/readme_tables.py#L1542)
 
 ```python
 def block_learning_curve_table(res: Results) -> str:
@@ -5003,7 +5242,7 @@ per-repeat rows because the file's own summary covers ten repeats.
 
 ## `_recall_row`
 
-*function, internal helper* · [`readme_tables.py:1485`](../../src/tracking_events/readme_tables.py#L1485)
+*function, internal helper* · [`readme_tables.py:1630`](../../src/tracking_events/readme_tables.py#L1630)
 
 ```python
 def _recall_row(rows: Any, label: str, tol: float, match: str = "ALL") -> Any:
@@ -5052,7 +5291,7 @@ real file, raw event clock, passes and shots within 0.5 s: 0.651693
 
 ## `_variant_row`
 
-*function, internal helper* · [`readme_tables.py:1497`](../../src/tracking_events/readme_tables.py#L1497)
+*function, internal helper* · [`readme_tables.py:1642`](../../src/tracking_events/readme_tables.py#L1642)
 
 ```python
 def _variant_row(rows: Any, measure: str, label: str) -> Any:
@@ -5096,7 +5335,7 @@ receive their own candidate, 44.2% on the real data).
 
 ## `VariantLeads`
 
-*class* · [`readme_tables.py:1513`](../../src/tracking_events/readme_tables.py#L1513)
+*class* · [`readme_tables.py:1658`](../../src/tracking_events/readme_tables.py#L1658)
 
 ```python
 @dataclass
@@ -5147,7 +5386,7 @@ metrics led by a learned model: ['end-to-end pass F1', 'candidate pass F1']
 
 ## `VariantLeads.metrics`
 
-*method* · [`readme_tables.py:1522`](../../src/tracking_events/readme_tables.py#L1522)
+*method* · [`readme_tables.py:1667`](../../src/tracking_events/readme_tables.py#L1667)
 
 ```python
 def metrics(self, status: str) -> list[str]:
@@ -5181,7 +5420,7 @@ On the real `rawclock` results the rule baseline leads on all four metrics.
 
 ## `_variant_leads`
 
-*function, internal helper* · [`readme_tables.py:1526`](../../src/tracking_events/readme_tables.py#L1526)
+*function, internal helper* · [`readme_tables.py:1671`](../../src/tracking_events/readme_tables.py#L1671)
 
 ```python
 def _variant_leads(res: Results, variant: str) -> VariantLeads | None:
@@ -5245,7 +5484,7 @@ not run on the `rawclock` labels.
 
 ## `ranking_sentence`
 
-*function* · [`readme_tables.py:1547`](../../src/tracking_events/readme_tables.py#L1547)
+*function* · [`readme_tables.py:1692`](../../src/tracking_events/readme_tables.py#L1692)
 
 ```python
 def ranking_sentence(res: Results) -> str:
@@ -5352,7 +5591,7 @@ estimate (to 3 decimals)" for that reason.
 
 ## `ranking_sentence.who`
 
-*nested function* · [`readme_tables.py:1562`](../../src/tracking_events/readme_tables.py#L1562)
+*nested function* · [`readme_tables.py:1707`](../../src/tracking_events/readme_tables.py#L1707)
 
 ```python
 def who(g: VariantLeads) -> str:
@@ -5405,7 +5644,7 @@ form one group marked "(level)".
 
 ## `_crossfit_row`
 
-*function, internal helper* · [`readme_tables.py:1604`](../../src/tracking_events/readme_tables.py#L1604)
+*function, internal helper* · [`readme_tables.py:1749`](../../src/tracking_events/readme_tables.py#L1749)
 
 ```python
 def _crossfit_row(rows: Any, predicate: Callable[[str], bool]) -> Json | None:
@@ -5442,7 +5681,7 @@ None None
 
 ## `_offset_spread`
 
-*function, internal helper* · [`readme_tables.py:1611`](../../src/tracking_events/readme_tables.py#L1611)
+*function, internal helper* · [`readme_tables.py:1756`](../../src/tracking_events/readme_tables.py#L1756)
 
 ```python
 def _offset_spread(rec: Json) -> tuple[float, float, float] | None:
@@ -5486,7 +5725,7 @@ two halves of one match differ by up to 1.60 s").
 
 ## `block_variants_table`
 
-*function* · [`readme_tables.py:1625`](../../src/tracking_events/readme_tables.py#L1625)
+*function* · [`readme_tables.py:1770`](../../src/tracking_events/readme_tables.py#L1770)
 
 ```python
 def block_variants_table(res: Results) -> str:
@@ -5614,7 +5853,7 @@ Output:
 
 ## `_pass_count`
 
-*function, internal helper* · [`readme_tables.py:1744`](../../src/tracking_events/readme_tables.py#L1744)
+*function, internal helper* · [`readme_tables.py:1889`](../../src/tracking_events/readme_tables.py#L1889)
 
 ```python
 def _pass_count(rows: Any, tol: float) -> Any:
@@ -5643,7 +5882,7 @@ Output:
 
 ## `heldout_offset_line`
 
-*function* · [`readme_tables.py:1753`](../../src/tracking_events/readme_tables.py#L1753)
+*function* · [`readme_tables.py:1898`](../../src/tracking_events/readme_tables.py#L1898)
 
 ```python
 def heldout_offset_line(rec: Json) -> str | None:
@@ -5740,7 +5979,7 @@ In the second case no in-sample value is printed and no conclusion is drawn.
 
 ## `unsynced_matched`
 
-*function* · [`readme_tables.py:1796`](../../src/tracking_events/readme_tables.py#L1796)
+*function* · [`readme_tables.py:1941`](../../src/tracking_events/readme_tables.py#L1941)
 
 ```python
 def unsynced_matched(rec: Json) -> tuple[int, int] | None:
@@ -5796,7 +6035,7 @@ synchronised, 216 are still matched to a candidate by time ...").
 
 ## `block_per_class_table`
 
-*function* · [`readme_tables.py:1826`](../../src/tracking_events/readme_tables.py#L1826)
+*function* · [`readme_tables.py:1971`](../../src/tracking_events/readme_tables.py#L1971)
 
 ```python
 def block_per_class_table(res: Results) -> str:
@@ -5863,7 +6102,7 @@ recall of 0.03 to 0.05.
 
 ## `block_data_table`
 
-*function* · [`readme_tables.py:1869`](../../src/tracking_events/readme_tables.py#L1869)
+*function* · [`readme_tables.py:2014`](../../src/tracking_events/readme_tables.py#L2014)
 
 ```python
 def block_data_table(res: Results) -> str:
@@ -5939,7 +6178,7 @@ and the two bullets with class counts disappear.
 
 ## `block_error_analysis`
 
-*function* · [`readme_tables.py:1937`](../../src/tracking_events/readme_tables.py#L1937)
+*function* · [`readme_tables.py:2082`](../../src/tracking_events/readme_tables.py#L2082)
 
 ```python
 def block_error_analysis(res: Results) -> str:
@@ -6024,7 +6263,7 @@ Output:
 
 ## `block_setup_table`
 
-*function* · [`readme_tables.py:2000`](../../src/tracking_events/readme_tables.py#L2000)
+*function* · [`readme_tables.py:2145`](../../src/tracking_events/readme_tables.py#L2145)
 
 ```python
 def block_setup_table(res: Results) -> str:
@@ -6083,15 +6322,15 @@ Output:
 Measured wall time per stage of `scripts/run_full.sh` on this machine (summed over runs of the
       stage; a stage run twice, e.g. learning curves extended from 3 to 10 repeats, adds up):
 
-| Stage | Wall time | Runs | Last finished (UTC) |
-| --- | ---: | ---: | --- |
-| `lomo` | 25 min | 1 | 2026-11-30T16:08:21+00:00 |
-| `curve_rows` | 62 min | 2 | 2026-11-30T18:42:28+00:00 |
-| `curve_matches` | 110 min | 2 | 2026-11-30T19:59:22+00:00 |
-| `rawclock` | 14 min | 1 | 2026-11-30T17:17:11+00:00 |
-| `tabpfn_full` | 44 min | 1 | 2026-11-30T18:00:50+00:00 |
+| Stage | Wall time | Runs |
+| --- | ---: | ---: |
+| `lomo` | 25 min | 1 |
+| `curve_rows` | 62 min | 2 |
+| `curve_matches` | 110 min | 2 |
+| `rawclock` | 14 min | 1 |
+| `tabpfn_full` | 44 min | 1 |
 
-*Total: 4.2 h. Results generated 2026-11-30T19:59:39+00:00.*
+*Total: 4.2 h.*
 ```
 
 `curve_rows` ran twice (first with 3 repeats, later extended to 10), and its 62 minutes are the
@@ -6105,7 +6344,7 @@ sum of both runs.
 
 ## `render_blocks`
 
-*function* · [`readme_tables.py:2076`](../../src/tracking_events/readme_tables.py#L2076)
+*function* · [`readme_tables.py:2221`](../../src/tracking_events/readme_tables.py#L2221)
 
 ```python
 def render_blocks(res: Results) -> dict[str, str]:
@@ -6117,6 +6356,7 @@ builder function; `render_blocks` calls every builder with the parsed result fil
 
 | Region name | Builder |
 | --- | --- |
+| `summary` | [`block_summary`](#block-summary) |
 | `headline` | [`block_headline`](#block-headline) |
 | `lomo_table` | [`block_lomo_table`](#block-lomo-table) |
 | `paired_table` | [`block_paired_table`](#block-paired-table) |
@@ -6143,7 +6383,8 @@ for name, text in rt.render_blocks(Results({})).items():
 Output:
 
 ```text
-headline                7 lines  *Result files generated 2026-11-30T19:59:39+00:00. Bracket
+summary                23 lines  **Setup**
+headline                7 lines  *Brackets: bootstrap 95% intervals over match halves. Noth
 lomo_table             21 lines  Leave-one-match-out over 7 matches, `synced` labels (toler
 paired_table           18 lines  Paired differences on the same held-out matches (`synced` 
 learning_curve_table   32 lines  **By training rows** (10 of 10 planned repeats, the repeat
@@ -6154,6 +6395,7 @@ error_analysis         26 lines  XGBoost vs TabPFN (3,000-row context) on the 16
 setup_table            27 lines  | Setting | Value |
 same text on a second call: True
 
+summary               *Leave-one-match-out results: not yet run.*
 headline              *Result files: no `run_config.json` yet. Brackets: bootstrap 95% intervals 
 lomo_table            *Not yet available: `results/lomo_metrics.json` does not exist.*
 paired_table          *Not yet available: `results/lomo_metrics.json` does not exist.*
@@ -6176,7 +6418,7 @@ what is not there yet.
 
 ## `MarkerError`
 
-*class* · [`readme_tables.py:2085`](../../src/tracking_events/readme_tables.py#L2085)
+*class* · [`readme_tables.py:2230`](../../src/tracking_events/readme_tables.py#L2230)
 
 ```python
 class MarkerError(ValueError):
@@ -6209,7 +6451,7 @@ is a ValueError: True
 
 ## `Region`
 
-*class* · [`readme_tables.py:2090`](../../src/tracking_events/readme_tables.py#L2090)
+*class* · [`readme_tables.py:2235`](../../src/tracking_events/readme_tables.py#L2235)
 
 ```python
 @dataclass
@@ -6249,7 +6491,7 @@ them.
 
 ## `find_regions`
 
-*function* · [`readme_tables.py:2096`](../../src/tracking_events/readme_tables.py#L2096)
+*function* · [`readme_tables.py:2241`](../../src/tracking_events/readme_tables.py#L2241)
 
 ```python
 def find_regions(text: str) -> list[Region]:
@@ -6319,14 +6561,14 @@ print("same names as the registry BLOCKS:", sorted(names) == sorted(rt.BLOCKS))
 Output:
 
 ```text
-9 regions, in the order of the file:
-headline, lomo_table, data_table, variants_table, per_class_table, paired_table,
+10 regions, in the order of the file:
+summary, headline, lomo_table, data_table, variants_table, per_class_table, paired_table,
       learning_curve_table, error_analysis, setup_table
 same names as the registry BLOCKS: True
 ```
 
 **Used by:** [`update_text`](#update-text), [`outside_regions`](#outside-regions), and a test that checks the real README has exactly
-the nine regions of `BLOCKS`.
+the ten regions of `BLOCKS`.
 
 **Watch out:** an `END` marker without a `BEGIN` marker is not an error; it stays in the text as
 it is. A `BEGIN` marker whose name contains another character (a hyphen, say) is not recognised
@@ -6338,7 +6580,7 @@ as a marker at all.
 
 ## `UpdateReport`
 
-*class* · [`readme_tables.py:2119`](../../src/tracking_events/readme_tables.py#L2119)
+*class* · [`readme_tables.py:2264`](../../src/tracking_events/readme_tables.py#L2264)
 
 ```python
 @dataclass
@@ -6385,7 +6627,7 @@ exit code to return.
 
 ## `update_text`
 
-*function* · [`readme_tables.py:2127`](../../src/tracking_events/readme_tables.py#L2127)
+*function* · [`readme_tables.py:2272`](../../src/tracking_events/readme_tables.py#L2272)
 
 ```python
 def update_text(text: str, blocks: Mapping[str, str]) -> UpdateReport:
@@ -6469,7 +6711,7 @@ Output:
 
 ```text
 changed: []
-unchanged: 9 regions;  text identical: True
+unchanged: 10 regions;  text identical: True
 after changing one number in a copy of lomo_metrics.json, changed: ['lomo_table', 'variants_table']
 ```
 
@@ -6485,7 +6727,7 @@ that print this number.
 
 ## `outside_regions`
 
-*function* · [`readme_tables.py:2150`](../../src/tracking_events/readme_tables.py#L2150)
+*function* · [`readme_tables.py:2295`](../../src/tracking_events/readme_tables.py#L2295)
 
 ```python
 def outside_regions(text: str) -> str:
@@ -6533,7 +6775,7 @@ generated region.
 
 ## `run`
 
-*function* · [`readme_tables.py:2165`](../../src/tracking_events/readme_tables.py#L2165)
+*function* · [`readme_tables.py:2310`](../../src/tracking_events/readme_tables.py#L2310)
 
 ```python
 def run(readme: Path, results_dir: Path, check: bool = False) -> int:
@@ -6592,13 +6834,13 @@ print("file restored:", readme.read_text(encoding="utf-8") == original)
 Output:
 
 ```text
-README.md: all 9 generated regions are up to date
+README.md: all 10 generated regions are up to date
 -> returns 0
 out of date: lomo_table (run `make readme`)
 -> returns 1
 check wrote nothing: True
-updated: lomo_table; unchanged: headline, data_table, variants_table, per_class_table, paired_table,
-      learning_curve_table, error_analysis, setup_table
+updated: lomo_table; unchanged: summary, headline, data_table, variants_table, per_class_table,
+      paired_table, learning_curve_table, error_analysis, setup_table
 -> returns 0
 file restored: True
 ```
@@ -6627,7 +6869,7 @@ error: nope.md does not exist
 -> returns 2
 error: README.md: region 'headline' has no matching '<!-- END GENERATED: headline -->'
 -> returns 2
-README.md has no marker for block(s): lomo_table, paired_table, learning_curve_table,
+README.md has no marker for block(s): summary, lomo_table, paired_table, learning_curve_table,
       variants_table, per_class_table, data_table, error_analysis, setup_table (add '<!-- BEGIN
       GENERATED: NAME -->' ... '<!-- END GENERATED: NAME -->')
 README.md has marker(s) for unknown block(s): bogus
@@ -6651,7 +6893,7 @@ regions that exist are updated) and the function returns 1.
 
 ## `main`
 
-*function* · [`readme_tables.py:2197`](../../src/tracking_events/readme_tables.py#L2197)
+*function* · [`readme_tables.py:2342`](../../src/tracking_events/readme_tables.py#L2342)
 
 ```python
 def main(argv: Sequence[str] | None = None) -> int:
@@ -6693,14 +6935,14 @@ call(rt.main, ["--readme", "README.md", "--results-dir", results_dir])
 Output:
 
 ```text
-README.md: all 9 generated regions are up to date
+README.md: all 10 generated regions are up to date
 -> returns 0
-updated: none; unchanged: headline, lomo_table, data_table, variants_table, per_class_table,
-      paired_table, learning_curve_table, error_analysis, setup_table
+updated: none; unchanged: summary, headline, lomo_table, data_table, variants_table,
+      per_class_table, paired_table, learning_curve_table, error_analysis, setup_table
 -> returns 0
 ```
 
-Both calls find the nine regions of the copy up to date, so the second one writes nothing.
+Both calls find the ten regions of the copy up to date, so the second one writes nothing.
 
 **Used by:** the `if __name__ == "__main__"` line of the module, and so `make readme`. The tests
 call it with argument lists as above.
@@ -6807,3 +7049,8 @@ generated region.
 - `test_result_number_scan_catches_numbers` — the scan finds scores, percentages, event counts and "3 repeats won" in a sample sentence and lets "0.5 s", "the 95% interval" and "3,000-row context" pass.
 - `test_result_number_scan_allows_design_integers_only` — the fixed design numbers of the study (7 matches, 14 halves, 33 features, 10 repeats, 25 fps) pass, other small counts such as "8 matches" are caught.
 - `test_real_readme_has_no_result_numbers_outside_generated_regions` — the real `README.md` has exactly one region per block and no result number outside those regions.
+- `test_no_block_shows_a_run_timestamp` — no block shows `generated_at` or a stage's `last_finished`; the headline status line starts with the bracket note, or with "no `run_config.json` yet" when that file is absent.
+- `test_summary_has_setup_table_and_takeaways` — the summary block has the setup bullets, a table with one row per model and no intervals, and the caveat line.
+- `test_summary_without_lomo_results_says_not_yet_run` — without `lomo_metrics.json` the summary is the single line "not yet run".
+- `test_summary_partial_model_shows_its_state_in_the_table` — a model that has not run shows "not yet run" in its table row.
+- `test_summary_paired_takeaway_follows_the_interval_rule` — TabPFN and XGBoost are called level only if every paired interval contains 0; otherwise the takeaway points to the paired table.

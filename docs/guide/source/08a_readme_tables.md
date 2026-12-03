@@ -15,11 +15,12 @@ region and leaves the text outside the markers byte for byte as it is. With `--c
 nothing and exits with status 1 if a region is out of date. A block without a marker, or a
 marker without a block, also gives status 1; unclosed or duplicated markers give status 2.
 
-There are nine regions, one per entry of the dict `BLOCKS`:
+There are ten regions, one per entry of the dict `BLOCKS`:
 
 | Region | Built by | Content |
 | --- | --- | --- |
-| `headline` | `block_headline` | the bullets under the README title |
+| `summary` | `block_summary` | the short version at the top: setup, one table, one-line takeaways |
+| `headline` | `block_headline` | the bullets under "Key findings", with intervals |
 | `lomo_table` | `block_lomo_table` | F1 with 95% intervals per model |
 | `paired_table` | `block_paired_table` | paired differences between two models |
 | `learning_curve_table` | `block_learning_curve_table` | mean ± std per training size, repeats won |
@@ -40,8 +41,8 @@ The module is layered. Each layer uses only the layers above it.
    `duplicate_repeats`, `split_counts`, `compare_sizes`, `curve_pattern` for the learning curves.
 4. **Sentence builders**: `paired_sentence`, `pass_headline`, `other_headline`,
    `data_efficiency_line`, `ranking_sentence`, `heldout_offset_line`, assembled by
-   `headline_lines`.
-5. **Table builders**: the nine `block_*` functions, collected by `render_blocks`.
+   `headline_lines`; the short `summary_lines`.
+5. **Table builders**: the ten `block_*` functions, collected by `render_blocks`.
 6. **Region replacement**: `find_regions`, `update_text`, `outside_regions`.
 7. **CLI**: `run` and `main`.
 
@@ -93,7 +94,7 @@ Words used in the entries:
   for testing and draws the training subsets from the other six. Ten repeats are planned.
 
 ## ENTRY Results
-line: 107
+line: 110
 kind: class
 
 The parsed result files in one object. Its only field, `files`, maps a short key to the
@@ -133,7 +134,7 @@ except Exception as e:
 and most helpers take it as `res`.
 
 ## ENTRY Results.get
-line: 112
+line: 115
 kind: method
 
 Returns the parsed content of one result file by its short key (`"lomo"`, `"curve"`,
@@ -153,7 +154,7 @@ print("file missing        ->", partial.get("curve"))
 `block_*` functions.
 
 ## ENTRY load_results
-line: 116
+line: 119
 kind: function
 
 Reads the six result files from a directory and returns them as a `Results`. A file that does
@@ -191,7 +192,7 @@ figures.
 missing file is tolerated.
 
 ## ENTRY _get
-line: 124
+line: 127
 kind: function
 
 Walks down nested dicts and lists along a path of keys and returns the value at the end, or
@@ -232,7 +233,7 @@ value `None` gives `None` (see `"cap"` above), so callers that need a fallback c
 themselves.
 
 ## ENTRY _num
-line: 135
+line: 138
 kind: function
 
 Decides whether a value from a JSON file is a usable number. It returns the value as a `float`
@@ -252,7 +253,7 @@ would be printed as `1.00`.
 comparison helper that must tell "no value" from 0.
 
 ## ENTRY fmt
-line: 143
+line: 146
 kind: function
 
 Formats a number with a fixed number of decimals (2 unless `digits` says otherwise). Anything
@@ -275,7 +276,7 @@ A small negative number gives `-0.00`; for differences the module uses `fmt_sign
 prints a clean zero.
 
 ## ENTRY fmt_signed
-line: 148
+line: 151
 kind: function
 
 Formats a difference with an explicit sign, 3 decimals by default: `+0.036`, `-0.009`. A value
@@ -295,7 +296,7 @@ print("fmt_signed(-0.2817, 2) ->", rt.fmt_signed(-0.2817, 2), "  (a clock offset
 `block_error_analysis`.
 
 ## ENTRY fmt_ci
-line: 157
+line: 160
 kind: function
 
 Formats an interval given as a pair `[low, high]` as `[0.87, 0.89]`. The intervals in the
@@ -322,7 +323,7 @@ for bad in [None, [0.1], [0.1, None], [0.1, 0.2, 0.3]]:
 bracket out.
 
 ## ENTRY fmt_val_ci
-line: 164
+line: 167
 kind: function
 
 Formats a score together with its interval, the standard cell of the leave-one-match-out
@@ -342,7 +343,7 @@ print("fmt_val_ci(f1, ci, 3)    ->", rt.fmt_val_ci(pass_rec["f1"], pass_rec["f1_
 usually as `fmt_val_ci(*_class_f1(...))`.
 
 ## ENTRY pct
-line: 170
+line: 173
 kind: function
 
 Formats a share between 0 and 1 as a percentage with one decimal, or `n/a` when there is no
@@ -361,7 +362,7 @@ print("pct(None)     ->", rt.pct(None))
 `block_data_table` (share of frames with the ball in play), `block_error_analysis`.
 
 ## ENTRY fmt_int
-line: 175
+line: 178
 kind: function
 
 Formats a count with thousands separators. A float is rounded to the nearest whole number
@@ -379,7 +380,7 @@ print("fmt_int(None)  ->", rt.fmt_int(None))
 **Used by:** `size_label` and every block that prints counts (events, rows, frames, resamples).
 
 ## ENTRY fmt_seconds
-line: 180
+line: 183
 kind: function
 
 Formats a duration in a unit that fits its size: seconds below 2 minutes, whole minutes below
@@ -403,7 +404,7 @@ and a value just below 2 hours prints as `120 min`.
 **Used by:** `block_setup_table` (wall time per stage and the total).
 
 ## ENTRY table
-line: 191
+line: 194
 kind: function
 
 Builds a markdown table as a list of text lines: the header line, the separator line that
@@ -438,7 +439,7 @@ their own list of lines and join everything with newlines at the end.
 shorter than the header, gives a table that markdown renders badly.
 
 ## ENTRY _missing_file
-line: 201
+line: 204
 kind: function
 
 Returns the one-line italic notice that a region shows when the result file it needs does not
@@ -452,7 +453,7 @@ print(rt._missing_file("learning_curve.json"))
 `if res.get("curve") is None: return _missing_file("learning_curve.json")`).
 
 ## ENTRY _cap
-line: 205
+line: 208
 kind: function
 
 Looks up the TabPFN *context cap*: the largest number of training rows the capped TabPFN model
@@ -479,7 +480,7 @@ print("config value is not an int ('3000') ->",
 `block_per_class_table`, `block_error_analysis`.
 
 ## ENTRY model_label
-line: 212
+line: 215
 kind: function
 
 Turns an internal model name into the name printed in the README. The capped TabPFN gets its
@@ -498,7 +499,7 @@ print(f"{'catboost':12} -> {rt.model_label('catboost')}   (unknown name)")
 `MODEL_LABELS` for the figures.
 
 ## ENTRY _join
-line: 218
+line: 221
 kind: function
 
 Joins a list of text items into an English enumeration: commas between the items and "and"
@@ -513,7 +514,7 @@ for items in [[], ["rows"], ["rows", "matches"], ["100 rows", "300 rows", "all r
 `pass_headline`, `_macro_sentence`, `ranking_sentence` and others).
 
 ## ENTRY lomo_variant
-line: 232
+line: 235
 kind: function
 
 Returns the leave-one-match-out results of one label variant from `lomo_metrics.json`, or
@@ -549,7 +550,7 @@ three models.
 `block_variants_table`, `block_per_class_table`, `block_data_table`.
 
 ## ENTRY model_state
-line: 237
+line: 240
 kind: function
 
 Says how far one model has got in the leave-one-match-out run of one label variant, and hands
@@ -593,7 +594,7 @@ print("no variant block at all:", rt.model_state(None, "tabpfn"))
 state `"complete"`.
 
 ## ENTRY _state_cell
-line: 247
+line: 250
 kind: function
 
 The text a table cell shows in place of a score when a model is not complete: "not yet run"
@@ -623,7 +624,7 @@ print("real: tabpfn_full on rawclock ->", rt._state_cell(state, m))
 `"complete"` it would answer "running: 7 of 7 folds"; the callers never do that.
 
 ## ENTRY _class_f1
-line: 255
+line: 258
 kind: function
 
 Fetches one F1 score and its 95% interval from a model block: the F1 of one class, or the
@@ -655,7 +656,7 @@ print("as a table cell:", rt.fmt_val_ci(*rt._class_f1(xgb, "end_to_end", "pass")
 `block_lomo_table`, `_variant_leads`, `block_variants_table`.
 
 ## ENTRY _status_note
-line: 261
+line: 264
 kind: function
 
 Writes the italic line under a leave-one-match-out table that says whether the table is
@@ -687,7 +688,7 @@ wrap(rt._status_note(vb, rt.CORE_MODELS, 3000))
 "Complete" there although the uncapped TabPFN did not run on those labels).
 
 ## ENTRY CurveStats
-line: 285
+line: 288
 kind: class
 
 Everything the README says about one learning curve, computed once by `curve_stats` and then
@@ -750,7 +751,7 @@ print(empty.models, empty.repeats, empty.macro, empty.paired)
 `_macro_sentence`, `_pass_sentence`, `data_efficiency_line`, `block_learning_curve_table`.
 
 ## ENTRY _record_identity
-line: 321
+line: 324
 kind: function
 
 Turns one learning-curve record (one model, one repeat, one training size) into a value that
@@ -776,7 +777,7 @@ print("a and c identical:", rt._record_identity(a) == rt._record_identity(c))
 **Used by:** `duplicate_repeats`.
 
 ## ENTRY duplicate_repeats
-line: 327
+line: 330
 kind: function
 
 Finds repeats of a learning curve that are exact copies of an earlier repeat. This happens
@@ -847,7 +848,7 @@ scores than repeats 1 and 2, so they are different splits and stay.
 the strongest test the file allows.
 
 ## ENTRY _mean_std
-line: 349
+line: 352
 kind: function
 
 Returns the mean and the sample standard deviation (divisor n − 1) of a list of numbers. With
@@ -870,7 +871,7 @@ between TabPFN and XGBoost).
 with at least one repeat.
 
 ## ENTRY _row_size
-line: 355
+line: 358
 kind: function
 
 Reads the training size a learning-curve record belongs to. Records written by the current
@@ -891,7 +892,7 @@ print("all rows                 ->", rt._row_size({"n_train_rows_requested": Non
 **Used by:** `curve_stats`, to index the records by size.
 
 ## ENTRY curve_stats
-line: 365
+line: 368
 kind: function
 
 Computes the per-size statistics of one learning curve from `learning_curve.json` and returns
@@ -1046,7 +1047,7 @@ empty the set of repeats for the others. The file's summary is matched by its *c
 repeats, not by the list of repeat numbers.
 
 ## ENTRY _distinct_wins
-line: 475
+line: 478
 kind: function
 
 Counts in how many *distinct* train/test splits TabPFN beats XGBoost at one training size,
@@ -1114,7 +1115,7 @@ print("paired[None]:", st.paired[None], "-> paired_distinct[None]:", st.paired_d
 **Used by:** `curve_stats`, which stores the result in `CurveStats.paired_distinct`.
 
 ## ENTRY split_counts
-line: 504
+line: 507
 kind: function
 
 Answers "in how many splits does TabPFN beat XGBoost at this training size, out of how many?"
@@ -1156,7 +1157,7 @@ data-efficiency bullet).
 whenever TabPFN or XGBoost has no complete repeat.
 
 ## ENTRY SplitCounts
-line: 514
+line: 517
 kind: class
 
 The repeats-won count of one learning-curve size in a form made for other modules: how often
@@ -1185,7 +1186,7 @@ At 5 matches one of the 10 repeats is a copy, so 9 splits are counted and TabPFN
 feeds the "repeats won" labels of the paired-difference figure.
 
 ## ENTRY curve_split_counts
-line: 524
+line: 527
 kind: function
 
 Gives, for every training size of one learning curve, the repeats-won counts exactly as the
@@ -1216,7 +1217,7 @@ Compare with the README column "Repeats won by TabPFN": 9 of 10, 3 of 10, 2 of 1
 **Used by:** `visualize.curve_split_counts`.
 
 ## ENTRY curve_coinciding_repeats
-line: 543
+line: 546
 kind: function
 
 Lists, for one learning curve, the repeats that are exact copies of an earlier repeat, per
@@ -1239,7 +1240,7 @@ five training matches as repeat 0.
 **Used by:** `visualize.coinciding_sizes`, which turns the sizes into labels for a figure note.
 
 ## ENTRY _int_list
-line: 552
+line: 555
 kind: function
 
 Writes a list of integers as an English enumeration, by converting each to text and handing
@@ -1254,7 +1255,7 @@ print(rt._int_list([7]))
 **Used by:** `duplicate_note` ("repeats 7, 8 and 9 coincide with repeats 0, 1 and 2").
 
 ## ENTRY duplicate_note
-line: 556
+line: 559
 kind: function
 
 Writes the footnote sentence that discloses repeated splits at one training size of a learning
@@ -1300,7 +1301,7 @@ the "*Repeated splits. ...*" line under each table.
 **Watch out:** raises `KeyError` for a size without coinciding repeats.
 
 ## ENTRY size_label
-line: 586
+line: 589
 kind: function
 
 Turns a training size of a learning curve into words. On the matches curve it is "1 match" or
@@ -1322,7 +1323,7 @@ print(rt.size_label("rows", 3000, rows_mean=3000.0), " <- rows_mean is ignored u
 `visualize.py` by `coinciding_sizes` and `_paired_difference_figure`.
 
 ## ENTRY reach_size
-line: 594
+line: 597
 kind: function
 
 Finds the smallest training size at which a model already gets close to its own best score:
@@ -1359,7 +1360,7 @@ print(repr(rt.reach_size(late, "xgboost")))
 **Watch out:** `None` (all rows) and `"none"` (no data) are different answers.
 
 ## ENTRY compare_sizes
-line: 606
+line: 609
 kind: function
 
 Sorts the training sizes of one learning curve into three groups: sizes where TabPFN's mean

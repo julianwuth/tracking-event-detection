@@ -99,7 +99,7 @@ def toy_stats(curve, diffs, repeats=3):
 ```
 
 ## ENTRY _paired_verdict
-line: 623
+line: 626
 kind: function
 
 Reads one paired record and says which of the two compared models, if any, is ahead. A *paired
@@ -158,7 +158,7 @@ and `"b"`; the interval is not consulted again. A record whose difference is exa
 interval that excludes 0 (which a consistent bootstrap does not produce) gives `"b"`.
 
 ## ENTRY _oriented_ci
-line: 659
+line: 662
 kind: function
 
 Rewrites the interval of "A minus B" as the interval of "B minus A". The JSON always stores a
@@ -182,7 +182,7 @@ print("malformed, flip    :", rt._oriented_ci("n/a", flip=True), rt._oriented_ci
 **Used by:** `paired_sentence` (for metrics where the second model is ahead) and `_pair_clause`.
 
 ## ENTRY _metric_group
-line: 667
+line: 670
 kind: function
 
 Words the list of metrics that follows "no clear difference on ...". The four metrics of a paired
@@ -209,7 +209,7 @@ alone, or one macro and one pass metric, is listed by name.
 **Used by:** `paired_sentence`.
 
 ## ENTRY paired_sentence
-line: 676
+line: 679
 kind: function
 
 Writes one English sentence about a paired comparison of two models, and lets the 95% intervals
@@ -308,7 +308,7 @@ show("no record at all", rt.paired_sentence({}, "A", "B", "a", "b"))
 by the words "for every metric".
 
 ## ENTRY paired_sentence.dci
-line: 699
+line: 702
 kind: nested
 
 A two-line helper inside `paired_sentence` that formats the **d**ifference and its **c**onfidence
@@ -339,7 +339,7 @@ A value that rounds to 0.000 is printed without a sign.
 **Used by:** `paired_sentence` only.
 
 ## ENTRY _quality_word
-line: 731
+line: 734
 kind: function
 
 Picks the adverb for the opening of the pass bullet, "Passes are detected ...", from the best
@@ -357,7 +357,7 @@ The committed run has a best pass F1 of 0.888, so the README says "well".
 **Used by:** `pass_headline`.
 
 ## ENTRY _best_model
-line: 739
+line: 742
 kind: function
 
 Finds the model with the highest F1 for one class, among the models that have finished every
@@ -400,7 +400,7 @@ because it comes first in `LOMO_MODELS`.
 `other_headline` (the best model on "other" events).
 
 ## ENTRY _ci_pair
-line: 752
+line: 755
 kind: function
 
 Checks that a value is a usable interval and returns it as a tuple `(low, high)` of floats.
@@ -420,7 +420,7 @@ so it is rejected as well.
 shot intervals).
 
 ## ENTRY intervals_overlap
-line: 759
+line: 762
 kind: function
 
 Tells whether two 95% intervals share at least one value. It is used on *marginal* intervals,
@@ -453,7 +453,7 @@ clearly below.
 without a stored interval is treated like a model whose interval does not overlap.
 
 ## ENTRY _paired_from
-line: 767
+line: 770
 kind: function
 
 Looks up the paired comparison of two named models on **end-to-end pass F1** and returns it as
@@ -495,7 +495,7 @@ call returns `None`.
 **Used by:** `_pair_clause`.
 
 ## ENTRY _pass_f1
-line: 790
+line: 793
 kind: function
 
 Returns one model's end-to-end F1 for the class "pass" as a plain float. It is a shortcut for the
@@ -514,7 +514,7 @@ tie check).
 **Watch out:** a missing score is returned as `0.0`, the same value as a score of exactly 0.
 
 ## ENTRY _pair_clause
-line: 794
+line: 797
 kind: function
 
 Writes the short clause that says how the best model compares with one other model on end-to-end
@@ -573,7 +573,7 @@ print(rt._pair_clause(toy, "xgboost", "tabpfn", True, 3000))
 still gets a paired clause when the JSON has the pair.
 
 ## ENTRY pass_headline
-line: 820
+line: 823
 kind: function
 
 Writes the first findings bullet of the README, the one about passes: how well passes are
@@ -689,7 +689,7 @@ including the gap, is left out.
   mentioned at all.
 
 ## ENTRY pass_headline.score
-line: 854
+line: 857
 kind: nested
 
 A helper inside `pass_headline` that formats one model for the lists in the bullet: the model's
@@ -718,7 +718,7 @@ These three strings are the list in brackets in the real bullet: "(TabPFN (full 
 it" and "is below" lists, and the list of learned models when the rule baseline is on top).
 
 ## ENTRY _size_group
-line: 918
+line: 921
 kind: function
 
 Describes a group of learning-curve training sizes in words. A learning curve has an ordered list
@@ -752,7 +752,7 @@ learning-curve bullet builds the same kind of phrase with `_start_phrase`, `_end
 `_sizes_list`.
 
 ## ENTRY _cap_matches
-line: 933
+line: 936
 kind: function
 
 Finds the first size of the by-matches learning curve at which TabPFN no longer sees all training
@@ -785,7 +785,7 @@ subsample".
 `block_learning_curve_table` (the note under the by-matches table).
 
 ## ENTRY curve_pattern
-line: 943
+line: 946
 kind: function
 
 Classifies the shape of one learning curve: going through the training sizes from smallest to
@@ -847,7 +847,7 @@ is level in each.
 **Used by:** `_macro_sentence` and `_pass_sentence`.
 
 ## ENTRY _start_phrase
-line: 971
+line: 974
 kind: function
 
 Names the small-data side of a learning curve that switches once. It receives the training sizes
@@ -866,7 +866,7 @@ print(repr(rt._start_phrase("matches", [1])))
 `curve_pattern`.
 
 ## ENTRY _end_phrase
-line: 975
+line: 978
 kind: function
 
 Names the large-data side of a learning curve that switches once. It receives the training sizes
@@ -884,7 +884,7 @@ print(repr(rt._end_phrase("matches", [6])))
 `curve_pattern`.
 
 ## ENTRY _merge_phrases
-line: 981
+line: 984
 kind: function
 
 Joins the size phrases of several learning curves into one phrase without repeating the shared
@@ -915,7 +915,7 @@ In the fourth and fifth case the phrases have different frames, so nothing is fa
 `_end_phrase`.
 
 ## ENTRY _wins
-line: 991
+line: 994
 kind: function
 
 Adds up, over a group of training sizes, how many learning-curve repeats TabPFN won against
@@ -943,7 +943,7 @@ bullet.
 **Used by:** `_macro_sentence`.
 
 ## ENTRY _distinct_clause
-line: 997
+line: 1000
 kind: function
 
 Writes the sentence of the learning-curve bullet that tells the reader where repeats coincide and
@@ -979,7 +979,7 @@ show("both kinds", rt._distinct_clause([st, st2]).strip())
 **Used by:** `data_efficiency_line`, which inserts the clause right after the macro F1 sentence.
 
 ## ENTRY _sizes_list
-line: 1015
+line: 1018
 kind: function
 
 Lists training sizes by name for the learning-curve bullet: "100 rows, 300 rows and 1,000 rows".
@@ -998,7 +998,7 @@ print(repr(rt._sizes_list("matches", [1, 5], [1, 2, 3, 4, 5, 6])))
 side.
 
 ## ENTRY _macro_sentence
-line: 1021
+line: 1024
 kind: function
 
 Writes the sentence of the learning-curve bullet that compares TabPFN with XGBoost on
@@ -1069,7 +1069,7 @@ above at 1 and at 5 matches), so the shapes differ and both curves are listed si
 **Used by:** `data_efficiency_line`.
 
 ## ENTRY _pass_sentence
-line: 1064
+line: 1067
 kind: function
 
 Writes the sentence of the learning-curve bullet about **pass F1**: at which training sizes
@@ -1119,7 +1119,7 @@ show("curves disagree", rt._pass_sentence([toy_stats("rows", [up] * 5),
 **Used by:** `data_efficiency_line`.
 
 ## ENTRY data_efficiency_line
-line: 1089
+line: 1092
 kind: function
 
 Writes the last findings bullet of the README, "Data efficiency (learning curves ...)". It
@@ -1288,3 +1288,8 @@ generated region.
 - `test_result_number_scan_catches_numbers` — the scan finds scores, percentages, event counts and "3 repeats won" in a sample sentence and lets "0.5 s", "the 95% interval" and "3,000-row context" pass.
 - `test_result_number_scan_allows_design_integers_only` — the fixed design numbers of the study (7 matches, 14 halves, 33 features, 10 repeats, 25 fps) pass, other small counts such as "8 matches" are caught.
 - `test_real_readme_has_no_result_numbers_outside_generated_regions` — the real `README.md` has exactly one region per block and no result number outside those regions.
+- `test_no_block_shows_a_run_timestamp` — no block shows `generated_at` or a stage's `last_finished`; the headline status line starts with the bracket note, or with "no `run_config.json` yet" when that file is absent.
+- `test_summary_has_setup_table_and_takeaways` — the summary block has the setup bullets, a table with one row per model and no intervals, and the caveat line.
+- `test_summary_without_lomo_results_says_not_yet_run` — without `lomo_metrics.json` the summary is the single line "not yet run".
+- `test_summary_partial_model_shows_its_state_in_the_table` — a model that has not run shows "not yet run" in its table row.
+- `test_summary_paired_takeaway_follows_the_interval_rule` — TabPFN and XGBoost are called level only if every paired interval contains 0; otherwise the takeaway points to the paired table.
